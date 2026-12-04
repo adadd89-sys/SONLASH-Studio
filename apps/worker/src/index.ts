@@ -1,4 +1,3 @@
-import type { Update } from 'grammy';
 import type { Env } from './env';
 import { createBot } from './telegram';
 import { validateTelegramInitData } from './telegram-auth';
@@ -21,8 +20,9 @@ export default {
     if (url.pathname === '/telegram/webhook' && request.method === 'POST') {
       const secret = request.headers.get('x-telegram-bot-api-secret-token');
       if (!secret || secret !== env.TELEGRAM_WEBHOOK_SECRET) return json({ error: 'Unauthorized' }, 401);
-      const update = await request.json() as Update;
       const bot = createBot(env);
+      type TelegramUpdate = Parameters<typeof bot.handleUpdate>[0];
+      const update = await request.json() as TelegramUpdate;
       await bot.handleUpdate(update);
       return json({ ok: true });
     }
