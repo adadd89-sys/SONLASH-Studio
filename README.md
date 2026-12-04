@@ -10,7 +10,7 @@ Telegram Mini App for a private lash artist.
 - Media: Cloudflare R2
 
 ## Status
-Starter scaffold. Booking flow, admin panel, reminders, reviews and statistics are not implemented yet.
+Starter scaffold. The live booking flow, admin panel, reminders, reviews and statistics are not implemented yet.
 
 ## Local setup
 1. Install Node.js 20+ and npm.

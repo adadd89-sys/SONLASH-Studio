@@ -1,0 +1,14 @@
+{
+  "name": "sonlash-studio",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["apps/web", "apps/worker"],
+  "scripts": {
+    "dev": "npm run dev -w @sonlash/web",
+    "dev:worker": "npm run dev -w @sonlash/worker",
+    "build": "npm run build -w @sonlash/web && npm run build -w @sonlash/worker",
+    "typecheck": "npm run typecheck -w @sonlash/web && npm run typecheck -w @sonlash/worker",
+    "db:migrate:local": "wrangler d1 execute sonlash-db --local --file=database/schema.sql --config apps/worker/wrangler.toml",
+    "db:migrate:remote": "wrangler d1 execute sonlash-db --remote --file=database/schema.sql --config apps/worker/wrangler.toml"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@sonlash/web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {"dev": "vite --host 0.0.0.0", "build": "tsc -b && vite build", "typecheck": "tsc --noEmit"},
+  "dependencies": {"@vitejs/plugin-react": "latest", "react": "latest", "react-dom": "latest", "@telegram-apps/sdk-react": "latest"},
+  "devDependencies": {"@types/react": "latest", "@types/react-dom": "latest", "typescript": "latest", "vite": "latest"}
+}

@@ -1,0 +1,24 @@
+name = "sonlash-studio-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "../web/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[vars]
+APP_ENV = "production"
+MASTER_TIMEZONE = "Europe/Moscow"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sonlash-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "sonlash-media"
+
+[triggers]
+crons = ["*/5 * * * *"]
