@@ -158,3 +158,20 @@ body{background:#f8f3ef;color:var(--ink)}
 }
 @media(max-width:370px){.quick-actions button b{font-size:7px}.hero-banner{height:340px;min-height:340px}}
 @media(prefers-reduced-motion:reduce){.quick-actions button{transition:none}}
+
+
+/* Persistent client/master workspace switch */
+.mode-switch{border:1px solid #e6d3ce;border-radius:999px;background:#fffaf7;color:#76564f;padding:9px 14px;font:600 11px 'DM Sans',sans-serif;cursor:pointer;transition:all .2s ease}
+.mode-switch:hover{background:#f3e5e1;transform:translateY(-1px)}
+.mobile-nav .mobile-mode-switch{margin-top:7px;padding-top:13px;border-top:1px solid #eaded8;color:#8b625e;font-weight:700}
+.mobile-tabbar .mode-tab{color:#8b625e;font-weight:700}
+.mobile-tabbar .mode-tab span{color:#8b625e}
+.dashboard-mode .mobile-tabbar .mode-tab{color:#e2b9b5}
+.dashboard-mode .mobile-tabbar .mode-tab span{color:#e2b9b5}
+@media(max-width:760px){
+ .mobile-tabbar{justify-content:space-evenly;gap:0;padding-left:2px;padding-right:2px}
+ .mobile-tabbar button{flex:1;min-width:0;font-size:7px;white-space:nowrap}
+ .mobile-tabbar button span{font-size:17px}
+ .mobile-tabbar .mode-tab{border-left:1px solid #eaded8;margin-left:2px;padding-left:5px}
+ .dashboard-mode .mobile-tabbar .mode-tab{border-color:#493d3e}
+}
