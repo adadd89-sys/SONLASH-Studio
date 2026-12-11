@@ -95,13 +95,17 @@ function App() {
   const [showSplash, setShowSplash] = useState(true);
   const [musicOn, setMusicOn] = useState(false);
   const ambientAudio = useRef<AudioContext | null>(null);
+  const musicTimer = useRef<number | null>(null);
+  const musicStep = useRef(0);
   useEffect(() => {
     const timer = window.setTimeout(() => setShowSplash(false), 2400);
     return () => window.clearTimeout(timer);
   }, []);
-  useEffect(() => () => { void ambientAudio.current?.close(); }, []);
+  useEffect(() => () => { if (musicTimer.current !== null) window.clearInterval(musicTimer.current); void ambientAudio.current?.close(); }, []);
   const toggleAmbientMusic = async () => {
     if (ambientAudio.current) {
+      if (musicTimer.current !== null) window.clearInterval(musicTimer.current);
+      musicTimer.current = null;
       await ambientAudio.current.close();
       ambientAudio.current = null;
       setMusicOn(false);
@@ -111,18 +115,27 @@ function App() {
       const context = new window.AudioContext();
       await context.resume();
       const master = context.createGain();
-      master.gain.value = 0.035;
+      master.gain.value = 0.22;
       master.connect(context.destination);
-      [174.61, 220, 261.63, 329.63].forEach((frequency, index) => {
+      const melody = [293.66, 369.99, 440, 554.37, 440, 369.99, 329.63, 440, 493.88, 440, 369.99, 293.66, 329.63, 369.99, 440, 369.99];
+      const playNote = () => {
+        const frequency = melody[musicStep.current % melody.length];
+        musicStep.current += 1;
+        const now = context.currentTime;
         const oscillator = context.createOscillator();
-        const voice = context.createGain();
+        const envelope = context.createGain();
         oscillator.type = 'sine';
-        oscillator.frequency.value = frequency;
-        voice.gain.value = index === 0 ? 0.42 : 0.19;
-        oscillator.connect(voice);
-        voice.connect(master);
-        oscillator.start();
-      });
+        oscillator.frequency.setValueAtTime(frequency, now);
+        envelope.gain.setValueAtTime(0.0001, now);
+        envelope.gain.exponentialRampToValueAtTime(0.11, now + 0.08);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
+        oscillator.connect(envelope);
+        envelope.connect(master);
+        oscillator.start(now);
+        oscillator.stop(now + 1.2);
+      };
+      playNote();
+      musicTimer.current = window.setInterval(playNote, 850);
       ambientAudio.current = context;
       setMusicOn(true);
     } catch { setMusicOn(false); }
