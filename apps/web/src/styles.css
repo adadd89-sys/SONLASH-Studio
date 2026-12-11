@@ -179,17 +179,17 @@ body{background:#f8f3ef;color:var(--ink)}
 
 /* Exact approved SONLASH photo set and screen styling */
 .approved-photo{background-image:url('/approved-lashes-sprite.jpg');background-repeat:no-repeat;background-size:300% 400%;background-color:#ead6d0}
-.approved-photo-0{background-position:50% 0%}
-.approved-photo-1{background-position:100% 0%}
-.approved-photo-2{background-position:0% 33.333%}
-.approved-photo-3{background-position:50% 33.333%}
-.approved-photo-4{background-position:100% 33.333%}
-.approved-photo-5{background-position:0% 66.667%}
-.approved-photo-6{background-position:50% 66.667%}
-.approved-photo-7{background-position:100% 66.667%}
-.approved-photo-8{background-position:0% 100%}
-.approved-photo-9{background-position:50% 100%}
-.approved-photo-10{background-position:100% 100%}
+.approved-photo-0{background-position:0% 0%}
+.approved-photo-1{background-position:50% 0%}
+.approved-photo-2{background-position:100% 0%}
+.approved-photo-3{background-position:0% 33.333%}
+.approved-photo-4{background-position:50% 33.333%}
+.approved-photo-5{background-position:100% 33.333%}
+.approved-photo-6{background-position:0% 66.667%}
+.approved-photo-7{background-position:50% 66.667%}
+.approved-photo-8{background-position:100% 66.667%}
+.approved-photo-9{background-position:0% 100%}
+.approved-photo-10{background-position:50% 100%}
 .approved-photo-11{background-position:100% 100%}
 .sonlash-splash{isolation:isolate;overflow:hidden;background:#171111}
 .splash-photo{position:absolute;inset:0;z-index:-2;background-size:300% 400%;filter:saturate(.9)}
@@ -247,3 +247,11 @@ body{background:#f8f3ef;color:var(--ink)}
  .dashboard-mode .stat-card strong{font-size:24px}
  .dashboard-mode .dashboard-columns{grid-template-columns:1fr}
 }
+
+.welcome-line h1{font-size:34px}
+.hero-banner{grid-template-columns:1fr 1fr;border-radius:20px;box-shadow:0 12px 32px #76564f14}
+.hero-copy{padding:30px}
+.hero-copy h2{font-size:34px;line-height:1.06}
+.hero-copy .button-dark{background:#e8c1c0;color:#3b2c2d;box-shadow:none}
+.quick-actions button{border-radius:14px}
+@media(max-width:760px){.welcome-line h1{font-size:25px}.hero-banner{display:block}.hero-copy{padding:20px 19px 24px}.hero-copy h2{font-size:28px}.hero-copy .button-dark{background:#f1d0ce;color:#392a2b}}
