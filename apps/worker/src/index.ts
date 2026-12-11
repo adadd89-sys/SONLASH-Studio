@@ -524,12 +524,12 @@ ${details}
         console.error('SONLASH Telegram webhook failed', { updateId, detail, stack });
         // Notify both configured studio administrators without exposing bot credentials.
         const adminIds = [...new Set([...(env.MASTER_TELEGRAM_IDS || '').split(','), env.MASTER_TELEGRAM_ID || '']
-          .map(value => value.trim()).filter(value => /^\\d+$/.test(value)))];
+          .map(value => value.trim()).filter(value => /^\d+$/.test(value)))];
         const diagnostic = [
           '⚠️ SONLASH: ошибка обработки сообщения Telegram.',
           'Update ID: ' + (updateId ?? 'не определён'),
           'Ошибка: ' + detail.slice(0, 1200),
-          stack ? 'Подробности: ' + stack.split('\\n').slice(0, 5).join('\\n').slice(0, 1200) : ''
+          stack ? 'Подробности: ' + stack.split('\n').slice(0, 5).join('\\n').slice(0, 1200) : ''
         ].filter(Boolean).join('\\n\\n');
         await Promise.all(adminIds.map(async chatId => {
           try {
