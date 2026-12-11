@@ -5,7 +5,7 @@ export function createBot(env: Env) {
   const bot = new Bot(env.TELEGRAM_BOT_TOKEN);
   bot.command('start', async (ctx) => {
     const keyboard = new InlineKeyboard().webApp('Открыть SONLASH Studio', env.WEBAPP_URL);
-    await ctx.reply('Добро пожаловать в SONLASH Studio 💗\\n\\nЗдесь можно посмотреть услуги и записаться к мастеру.', { reply_markup: keyboard });
+    await ctx.reply('Добро пожаловать в SONLASH Studio 💗\n\nЗдесь можно посмотреть услуги и записаться к мастеру.', { reply_markup: keyboard });
   });
   bot.command('id', async (ctx) => {
     const sender = ctx.from;
