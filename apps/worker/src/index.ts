@@ -289,7 +289,7 @@ export default {
       return json({ ok: true, appointment: { id, startsAt, endsAt, status: 'pending', serviceName: service.name, priceMinor: service.price_minor, currency: service.currency, durationMinutes: service.duration_minutes } }, 201);
     }
 
-    const appointmentAction = url.pathname.match(/^\/api\/appointments\/([a-f0-9-]+)\/(confirm|cancel|reschedule)$/i);
+    const appointmentAction = url.pathname.match(/^\/api\/appointments\/([a-f0-9-]+)\/(confirm|cancel|reschedule|complete)$/i);
     if (appointmentAction && request.method === 'POST') {
       const user = await authenticate(request, env);
       if (!user) return json({ error: 'Unauthorized' }, 401);
@@ -323,6 +323,14 @@ export default {
         if (!result.meta.changes) return json({ error: 'Appointment status has changed' }, 409);
         await env.DB.prepare("UPDATE notifications SET status='skipped' WHERE appointment_id=? AND kind='appointment_reminder' AND status='queued'").bind(appointmentId).run();
         return json({ ok: true, status: 'cancelled' });
+      }
+
+      if (action === 'complete') {
+        if (!isMaster) return json({error:'Only the master can complete appointments'},403);
+        if (appointment.status !== 'confirmed') return json({error:'Only confirmed appointments can be completed'},409);
+        const result=await env.DB.prepare("UPDATE appointments SET status='completed',completed_at=unixepoch(),updated_at=unixepoch() WHERE id=? AND status='confirmed'").bind(appointmentId).run();
+        if(!result.meta.changes)return json({error:'Appointment status has changed'},409);
+        return json({ok:true,status:'completed'});
       }
 
       const body = await request.json().catch(() => null) as { startsAt?: string } | null;
