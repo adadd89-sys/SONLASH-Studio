@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './styles.css';
 
-const tg = window.Telegram?.WebApp;
+const tg = window.Telegram?.WebApp as any;
 tg?.ready();
 tg?.expand();
 
