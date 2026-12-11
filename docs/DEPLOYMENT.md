@@ -44,7 +44,8 @@
 - The master can confirm, cancel and complete appointments; the master calendar and client list use database records.
 - The master can edit all seven days of working hours and edit service names, descriptions, prices, durations and active state.
 - Confirmed appointments receive an idempotent Telegram reminder scheduled for 24 hours before the visit (or as soon as possible when confirmed less than 24 hours ahead). The Worker cron checks the notification queue every five minutes.
-- Review moderation, portfolio management and media uploads are not yet active.
+- Clients can submit one review after a completed appointment; the master can publish or reject pending reviews.
+- Portfolio management and media uploads are not yet active.
 - Photo upload/storage is not active yet; do not create an R2 bucket or add billing for this stage.
 
 Never place bot tokens or Telegram secrets in frontend variables (`VITE_*`).
