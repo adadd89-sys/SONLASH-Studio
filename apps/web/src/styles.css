@@ -125,3 +125,36 @@ body{background:#f8f3ef;color:var(--ink)}
  .portfolio-item:hover .portfolio-image{box-shadow:0 16px 35px #76564f22}
  .review-card:hover,.appointment-card:hover{transform:translateY(-2px)}
 }
+
+
+/* Approved SONLASH visual reference — client home composition */
+.quick-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:18px 0 22px;border-bottom:1px solid var(--line)}
+.quick-actions button{min-height:88px;border:1px solid #eaded8;border-radius:18px;background:#fffdfa;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#403431;box-shadow:0 7px 22px #76564f0b;transition:transform .22s ease,box-shadow .22s ease}
+.quick-actions button:hover{transform:translateY(-3px);box-shadow:0 12px 28px #76564f18}
+.quick-actions button span{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#f4e7e3;color:#8b625e;font-size:19px}
+.quick-actions button b{font-size:10px;font-weight:600}
+@media(max-width:760px){
+ .content{padding-top:18px}
+ .welcome-line{margin-bottom:15px}
+ .welcome-line h1{font-size:27px;margin:6px 0}
+ .welcome-line p{font-size:10px}
+ .hero-banner{display:block;position:relative;min-height:365px;height:365px;border-radius:22px;overflow:hidden;background:#d9b8b2;box-shadow:0 16px 38px #76564f20}
+ .hero-photo{position:absolute;inset:0;height:auto;background-image:linear-gradient(180deg,#291a1a08 15%,#291a1a20 45%,#241718bd 100%),url('https://images.unsplash.com/photo-1583001809873-a128495da465?auto=format&fit=crop&w=1000&q=90');background-position:center 38%;background-size:cover}
+ .hero-copy{position:absolute;inset:auto 0 0;padding:24px 22px 25px;color:#fff}
+ .hero-copy .eyebrow{color:#f8e6e2}
+ .hero-copy h2{font-size:34px;line-height:1.04;color:#fff;margin:10px 0}
+ .hero-copy h2 em{color:#f3d4d3}
+ .hero-copy p{font-size:11px;line-height:1.55;color:#fff;max-width:250px}
+ .hero-copy .button-dark{background:#fff8f4;color:#49373e;padding:12px 18px;box-shadow:none}
+ .hero-foot{display:none}
+ .hero-seal{display:none}
+ .photo-caption{display:none}
+ .quick-actions{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:15px 0 18px}
+ .quick-actions button{min-height:78px;border-radius:16px;gap:6px;padding:7px 2px}
+ .quick-actions button span{width:30px;height:30px;font-size:17px}
+ .quick-actions button b{font-size:8px;white-space:nowrap}
+ .section-block{padding-top:23px}
+ .section-title h2{font-size:23px}
+}
+@media(max-width:370px){.quick-actions button b{font-size:7px}.hero-banner{height:340px;min-height:340px}}
+@media(prefers-reduced-motion:reduce){.quick-actions button{transition:none}}
