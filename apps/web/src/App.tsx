@@ -108,8 +108,7 @@ function App() {
             if (!initData) { setApiMessage('Для реальной записи открой приложение из Telegram.'); return; }
             setSavingBooking(true); setApiMessage(''); setBookingDone(false);
             try {
-              const parts = selectedTime.split(':').map(Number);
-              const startsAt = new Date(2026, 11, selectedDate, parts[0], parts[1]).toISOString();
+              const startsAt = '2026-12-' + String(selectedDate).padStart(2, '0') + 'T' + selectedTime + ':00+03:00';
               const response = await fetch('/api/appointments', { method:'POST', headers:{'content-type':'application/json','x-telegram-init-data':initData}, body:JSON.stringify({serviceId:currentService.id,startsAt,phone,comment}) });
               const result = await response.json() as { error?:string };
               if (!response.ok) throw new Error(result.error ?? 'Не удалось создать запись.');
