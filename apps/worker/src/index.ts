@@ -469,7 +469,7 @@ export default {
           body:JSON.stringify({url:webhookUrl,secret_token:env.TELEGRAM_WEBHOOK_SECRET,allowed_updates:['message']})
         });
         const result = await telegramResponse.json() as {ok?:boolean;description?:string};
-        if (!telegramResponse.ok || !result.ok) return page('Не удалось подключить бота: ' + (result.description || 'ошибка Telegram API'));
+        if (!telegramResponse.ok || !result.ok) return page('Telegram не подтвердил регистрацию. Проверь секреты Worker и повтори попытку.');
         return page('Готово! Бот подключён. Теперь открой @SONLASH_bot и нажми /start.');
       }
       return new Response('Method not allowed',{status:405,headers:{allow:'GET, POST'}});
