@@ -6,6 +6,26 @@ type AuthUser = { id: number; first_name?: string; last_name?: string; username?
 type DbUser = { id: number; telegram_id: number; role: 'client' | 'master'; first_name: string | null; username: string | null };
 type Service = { id: string; name: string; description: string | null; price_minor: number; currency: string; duration_minutes: number };
 
+type AvailabilitySlot = { time: string; startsAt: string };
+function localDateTimeToUtc(date: string, time: string, timeZone: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  const [hour, minute] = time.split(':').map(Number);
+  const target = Date.UTC(year, month - 1, day, hour, minute);
+  const formatter = new Intl.DateTimeFormat('en-GB', { timeZone, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
+  let guess = target;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const parts = Object.fromEntries(formatter.formatToParts(new Date(guess)).map(part => [part.type, part.value]));
+    const represented = Date.UTC(Number(parts.year), Number(parts.month)-1, Number(parts.day), Number(parts.hour), Number(parts.minute));
+    guess += target - represented;
+  }
+  return new Date(guess).toISOString();
+}
+function addCalendarDays(date: string, amount: number): string {
+  const value = new Date(date + 'T12:00:00Z');
+  value.setUTCDate(value.getUTCDate() + amount);
+  return value.toISOString().slice(0, 10);
+}
+
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -44,6 +64,55 @@ export default {
         'SELECT id, name, description, price_minor, currency, duration_minutes FROM services WHERE is_active = 1 ORDER BY sort_order, name',
       ).all<Service>();
       return json({ services: result.results });
+    }
+
+    if (url.pathname === '/api/availability' && request.method === 'GET') {
+      const serviceId = url.searchParams.get('serviceId') || '';
+      const from = url.searchParams.get('from') || '';
+      const days = Math.min(62, Math.max(1, Number(url.searchParams.get('days') || 42)));
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(from) || !Number.isInteger(days)) return json({ error:'from must be YYYY-MM-DD and days must be an integer' }, 400);
+      const service = await env.DB.prepare('SELECT id, duration_minutes FROM services WHERE id = ? AND is_active = 1')
+        .bind(serviceId).first<{ id:string; duration_minutes:number }>();
+      if (!service) return json({ error:'Service not found' }, 404);
+      const timezone = env.MASTER_TIMEZONE || 'Europe/Moscow';
+      const until = addCalendarDays(from, days);
+      const rangeStart = localDateTimeToUtc(from, '00:00', timezone);
+      const rangeEnd = localDateTimeToUtc(until, '00:00', timezone);
+      const [hoursResult, exceptionsResult, busyResult] = await Promise.all([
+        env.DB.prepare('SELECT weekday, start_time, end_time, is_working FROM working_hours').all<{weekday:number;start_time:string;end_time:string;is_working:number}>(),
+        env.DB.prepare('SELECT exception_date, is_day_off, start_time, end_time FROM schedule_exceptions WHERE exception_date >= ? AND exception_date < ?')
+          .bind(from, until).all<{exception_date:string;is_day_off:number;start_time:string|null;end_time:string|null}>(),
+        env.DB.prepare("SELECT starts_at, ends_at FROM appointments WHERE status IN ('pending','confirmed') AND starts_at < ? AND ends_at > ?")
+          .bind(rangeEnd, rangeStart).all<{starts_at:string;ends_at:string}>(),
+      ]);
+      const hoursByDay = new Map(hoursResult.results.map(item => [item.weekday, item]));
+      const exceptionsByDate = new Map(exceptionsResult.results.map(item => [item.exception_date, item]));
+      const busy = busyResult.results;
+      const duration = service.duration_minutes;
+      const now = Date.now() + 5 * 60_000;
+      const result: {date:string;available:boolean;slots:AvailabilitySlot[]}[] = [];
+      for (let offset=0; offset<days; offset++) {
+        const date = addCalendarDays(from, offset);
+        const weekday = new Date(date + 'T12:00:00Z').getUTCDay();
+        const exception = exceptionsByDate.get(date);
+        const dayHours = exception ? (exception.is_day_off ? null : {start_time:exception.start_time,end_time:exception.end_time,is_working:1}) : hoursByDay.get(weekday);
+        const slots: AvailabilitySlot[] = [];
+        if (dayHours?.is_working && dayHours.start_time && dayHours.end_time) {
+          const [openHour,openMinute] = dayHours.start_time.split(':').map(Number);
+          const [closeHour,closeMinute] = dayHours.end_time.split(':').map(Number);
+          const opening=openHour*60+openMinute, closing=closeHour*60+closeMinute;
+          for(let minute=opening; minute+duration<=closing; minute+=30) {
+            const time=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
+            const startsAt=localDateTimeToUtc(date,time,timezone);
+            const startMs=new Date(startsAt).getTime(), endMs=startMs+duration*60_000;
+            if(startMs<now) continue;
+            const overlaps=busy.some(item=>new Date(item.starts_at).getTime()<endMs && new Date(item.ends_at).getTime()>startMs);
+            if(!overlaps) slots.push({time,startsAt});
+          }
+        }
+        result.push({date,available:slots.length>0,slots});
+      }
+      return json({timezone,serviceId,days:result});
     }
 
     if (url.pathname === '/api/auth/telegram' && request.method === 'POST') {
