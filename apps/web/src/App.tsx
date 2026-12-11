@@ -1,48 +1,88 @@
 import { useMemo, useState } from 'react';
 
-type Tab = 'home' | 'booking' | 'portfolio' | 'profile';
-const services = [
-  { title: 'Классическое наращивание', duration: '1 ч 30 мин', price: 'Стоимость уточняется' },
-  { title: 'Объём 2D', duration: '1 ч 45 мин', price: 'Стоимость уточняется' },
-  { title: 'Объём 3D', duration: '2 ч', price: 'Стоимость уточняется' },
-  { title: 'Мокрый эффект', duration: '1 ч 45 мин', price: 'Стоимость уточняется' },
-  { title: 'Снятие', duration: '30 мин', price: 'Стоимость уточняется' },
-];
+type Page = 'home' | 'services' | 'booking' | 'appointments' | 'portfolio' | 'reviews' | 'profile' | 'dashboard' | 'calendar' | 'clients' | 'settings';
+type Role = 'client' | 'master';
 
-export default function App() {
-  const [tab, setTab] = useState<Tab>('home');
-  const tgUser = useMemo(() => {
+const services = [
+  { id: 'classic', name: 'Классика', detail: 'Естественный выразительный взгляд', duration: '1 ч 30 мин', price: 2500, tag: 'NATURAL' },
+  { id: '2d', name: 'Объём 2D', detail: 'Мягкий объём и воздушность', duration: '1 ч 45 мин', price: 2900, tag: 'POPULAR' },
+  { id: '3d', name: 'Объём 3D', detail: 'Более яркий и насыщенный эффект', duration: '2 ч', price: 3300, tag: 'VOLUME' },
+  { id: 'wet', name: 'Мокрый эффект', detail: 'Текстурные выразительные лучики', duration: '1 ч 45 мин', price: 3100, tag: 'TREND' },
+  { id: 'remove', name: 'Снятие', detail: 'Бережное снятие без повреждений', duration: '30 мин', price: 500, tag: 'CARE' },
+];
+const navClient: { id: Page; label: string; icon: string }[] = [
+  { id: 'home', label: 'Главная', icon: '⌂' }, { id: 'services', label: 'Услуги', icon: '✧' },
+  { id: 'booking', label: 'Запись', icon: '＋' }, { id: 'appointments', label: 'Мои записи', icon: '▤' },
+  { id: 'profile', label: 'Профиль', icon: '○' },
+];
+const navMaster: { id: Page; label: string; icon: string }[] = [
+  { id: 'dashboard', label: 'Обзор', icon: '⌂' }, { id: 'calendar', label: 'Календарь', icon: '▦' },
+  { id: 'clients', label: 'Клиенты', icon: '♧' }, { id: 'services', label: 'Услуги', icon: '✧' },
+  { id: 'settings', label: 'Ещё', icon: '•••' },
+];
+const money = (n: number) => new Intl.NumberFormat('ru-RU').format(n) + ' ₽';
+
+function Eyebrow({ children }: { children: React.ReactNode }) { return <div className="eyebrow">{children}</div>; }
+function Heading({ overline, title, note }: { overline: string; title: string; note?: string }) {
+  return <div className="page-heading"><Eyebrow>{overline}</Eyebrow><h1>{title}</h1>{note && <p>{note}</p>}</div>;
+}
+function App() {
+  const [page, setPage] = useState<Page>('home');
+  const [role, setRole] = useState<Role>('client');
+  const [selectedService, setSelectedService] = useState('2d');
+  const [selectedDate, setSelectedDate] = useState(18);
+  const [selectedTime, setSelectedTime] = useState('12:30');
+  const [bookingDone, setBookingDone] = useState(false);
+  const [showAllReviews, setShowAllReviews] = useState(false);
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const user = useMemo(() => {
     try {
       const raw = window.Telegram?.WebApp.initData;
-      const user = new URLSearchParams(raw ?? '').get('user');
-      return user ? JSON.parse(user) as { first_name?: string; username?: string } : null;
+      const parsed = raw ? new URLSearchParams(raw).get('user') : null;
+      return parsed ? JSON.parse(parsed) as { first_name?: string; username?: string } : null;
     } catch { return null; }
   }, []);
-  return <main className="app-shell">
-    <header className="topbar">
-      <div className="brand-mark">S</div>
-      <div><div className="eyebrow">LASH ARTIST</div><div className="brand">SONLASH <span>Studio</span></div></div>
-      <div className="avatar">{(tgUser?.first_name ?? 'S').slice(0, 1).toUpperCase()}</div>
-    </header>
-    <section className="hero">
-      <div className="eyebrow">YOUR BEAUTY MOMENT</div>
-      <h1>Взгляд,<br/><em>который говорит</em></h1>
-      <p>Подчеркнём твою естественную красоту. Выбери удобное время — остальное мы берём на себя.</p>
-      <button className="primary" onClick={() => setTab('booking')}>Записаться <span>↗</span></button>
-      <div className="hero-note">Индивидуальный подход · Бережная работа</div>
-    </section>
-    <section className="section">
-      <div className="section-heading"><div><div className="eyebrow">SIGNATURE SERVICES</div><h2>Популярные услуги</h2></div><button className="small-link" onClick={() => setTab('booking')}>Все услуги ↗</button></div>
-      <div className="service-list">{services.slice(0, 3).map((s, i) => <article className="service-card" key={s.title}>
-        <div className="service-index">0{i + 1}</div><div className="service-info"><h3>{s.title}</h3><p>{s.duration}</p></div><strong>{s.price}</strong>
-      </article>)}</div>
-    </section>
-    {tab === 'booking' && <section className="section booking-panel">
-      <div className="eyebrow">ONLINE BOOKING</div><h2>Выбери свою услугу</h2>
-      <p className="muted">Это демонстрационный экран. Живой календарь и отправку заявок подключим следующим этапом.</p>
-      {services.map(s => <div className="service-card" key={s.title}><div className="service-info"><h3>{s.title}</h3><p>{s.duration}</p></div><strong>{s.price}</strong></div>)}
-    </section>}
-    <nav className="tabbar">{([['home','Главная','⌂'],['booking','Запись','＋'],['portfolio','Работы','♡'],['profile','Профиль','○']] as const).map(([id,label,icon]) =>
-      <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}><span>{icon}</span>{label}</button>)}</nav>
-  </main>;
+  const currentService = services.find(s => s.id === selectedService) ?? services[1];
+  const nav = role === 'client' ? navClient : navMaster;
+  const go = (next: Page) => { setPage(next); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const booking = () => { setBookingDone(false); go('booking'); };
+  const pageTitle: Record<Page, string> = {
+    home: 'Главная', services: 'Услуги', booking: 'Запись', appointments: 'Мои записи', portfolio: 'Портфолио',
+    reviews: 'Отзывы', profile: 'Профиль', dashboard: 'Обзор студии', calendar: 'Календарь', clients: 'Клиенты', settings: 'Настройки',
+  };
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <button className="brand-lockup" onClick={() => go(role === 'client' ? 'home' : 'dashboard')}><span className="brand-symbol">S</span><span><b>SONLASH</b><i>Studio</i></span></button>
+      <div className="sidebar-caption">{role === 'client' ? 'YOUR BEAUTY SPACE' : 'STUDIO MANAGEMENT'}</div>
+      <nav className="side-nav">{nav.map(item => <button key={item.id} className={page === item.id ? 'selected' : ''} onClick={() => go(item.id)}><span>{item.icon}</span>{item.label}{item.id === 'appointments' && <small>2</small>}</button>)}
+        {role === 'client' && <><div className="sidebar-caption extra-caption">DISCOVER</div><button onClick={() => go('portfolio')} className={page === 'portfolio' ? 'selected' : ''}><span>♡</span>Работы</button><button onClick={() => go('reviews')} className={page === 'reviews' ? 'selected' : ''}><span>☆</span>Отзывы</button></>}
+      </nav>
+      <div className="sidebar-bottom"><div className="support-card"><span className="support-spark">✧</span><b>Время для себя</b><p>Небольшой ритуал красоты начинается здесь.</p><button onClick={booking}>Записаться ↗</button></div><div className="side-user"><div className="user-avatar">{(user?.first_name ?? (role === 'master' ? 'S' : 'A')).slice(0,1).toUpperCase()}</div><div><b>{role === 'master' ? 'Владелец студии' : user?.first_name ?? 'Гость'}</b><span>{role === 'master' ? 'Мастер' : 'Клиент'}</span></div><button className="dots" onClick={() => setRole(role === 'client' ? 'master' : 'client')} title="Переключить режим">•••</button></div></div>
+    </aside>
+    <main className="main-area">
+      <header className="topbar"><div className="mobile-brand"><span className="brand-symbol">S</span><b>SONLASH <i>Studio</i></b></div><div className="crumb">SONLASH STUDIO <span>/</span> {pageTitle[page].toUpperCase()}</div><div className="top-actions"><span className="open-status"><i/> Онлайн-запись открыта</span><button className="icon-button" onClick={() => go('profile')}>♙</button><button className="mode-switch" onClick={() => {setRole(role === 'client' ? 'master' : 'client'); setPage(role === 'client' ? 'dashboard' : 'home');}}>{role === 'client' ? 'Режим мастера ↗' : 'Режим клиента ↗'}</button></div><button className="mobile-menu" onClick={() => setMobileMenu(!mobileMenu)}>☰</button></header>
+      {mobileMenu && <div className="mobile-nav">{nav.map(n => <button key={n.id} onClick={() => go(n.id)}>{n.icon}　{n.label}</button>)}<button onClick={() => go('portfolio')}>♡　Работы</button><button onClick={() => go('reviews')}>☆　Отзывы</button></div>}
+      <div className="content">
+        {page === 'home' && <><section className="welcome-line"><div><Eyebrow>WELCOME TO YOUR BEAUTY SPACE</Eyebrow><h1>Красота — в деталях<span>.</span></h1><p>Место, где твой взгляд становится особенным.</p></div><div className="date-chip">✧　{new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long'}).format(new Date())}</div></section>
+          <section className="hero-banner"><div className="hero-copy"><Eyebrow>THE ART OF LASHES</Eyebrow><h2>Твой взгляд.<br/><em>Твоя история.</em></h2><p>Подчеркнём естественную красоту с заботой о каждой детали.</p><button className="button-dark" onClick={booking}>Выбрать время <span>↗</span></button><div className="hero-foot">ПЕРСОНАЛЬНЫЙ ПОДХОД　·　БЕРЕЖНАЯ РАБОТА</div></div><div className="hero-photo"><div className="photo-caption">01 / SIGNATURE LOOK</div></div><div className="hero-seal">S<span>✧</span></div></section>
+          <section className="feature-strip"><div><span>✧</span><b>Индивидуальный подбор</b><small>Эффект под твои черты</small></div><div><span>♡</span><b>Бережная техника</b><small>Комфорт на каждом этапе</small></div><div><span>◷</span><b>Твоё время</b><small>Удобная онлайн-запись</small></div></section>
+          <section className="section-block"><div className="section-title"><div><Eyebrow>CHOOSE YOUR LOOK</Eyebrow><h2>Услуги студии</h2></div><button className="text-link" onClick={() => go('services')}>Все услуги　↗</button></div><div className="service-grid">{services.slice(0,3).map((s,i)=><button className="service-tile" key={s.id} onClick={()=>{setSelectedService(s.id);booking();}}><span className="tile-no">0{i+1} / {s.tag}</span><span className="tile-art">{i===0?'⌁':i===1?'✳':'✧'}</span><b>{s.name}</b><small>{s.duration}</small><strong>{money(s.price)} <i>↗</i></strong></button>)}</div></section>
+          <section className="quote-band"><span>“</span><p>Красивые ресницы — это не про перемены. Это про то, чтобы увидеть себя ещё прекраснее.</p><small>SONLASH STUDIO · CARE WITH LOVE</small></section>
+        </>}
+        {page === 'services' && <><Heading overline="OUR SERVICES" title="Услуги и цены" note="Подберём эффект, который подчеркнёт именно твой взгляд."/><div className="service-list-full">{services.map((s,i)=><article className="service-row" key={s.id}><div className="service-row-no">0{i+1}</div><div className="service-row-main"><span>{s.tag}</span><h3>{s.name}</h3><p>{s.detail}</p></div><div className="service-row-time">◷ {s.duration}</div><div className="service-row-price">{money(s.price)}</div><button className="round-arrow" onClick={()=>{setSelectedService(s.id);booking();}}>↗</button></article>)}</div><div className="soft-note">✧　Длительность и стоимость могут зависеть от исходного состояния ресниц. Точные детали обсудим перед процедурой.</div></>}
+        {page === 'booking' && <><Heading overline="BOOK YOUR MOMENT" title="Запись онлайн" note="Всего несколько шагов — и время для себя уже забронировано."/><div className="booking-layout"><div className="booking-main"><div className="step-card"><div className="step-head"><span>01</span><div><b>Выбери услугу</b><small>Что будем создавать сегодня?</small></div></div><div className="booking-services">{services.map(s=><button key={s.id} className={selectedService===s.id?'chosen':''} onClick={()=>setSelectedService(s.id)}><span className="radio-dot"/><span><b>{s.name}</b><small>{s.duration}</small></span><strong>{money(s.price)}</strong></button>)}</div></div><div className="step-card"><div className="step-head"><span>02</span><div><b>Выбери дату</b><small>Доступные даты отмечены точкой</small></div></div><div className="calendar-mini"><div className="calendar-month"><b>Декабрь 2026</b><span>‹　›</span></div><div className="calendar-days">{['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС'].map(d=><small key={d}>{d}</small>)}{Array.from({length:31},(_,i)=>i+1).map(d=><button key={d} disabled={d<11||[13,20,27].includes(d)} className={selectedDate===d?'day-selected':''} onClick={()=>setSelectedDate(d)}>{d}{![13,20,27].includes(d)&&d>=11&&<i/>}</button>)}</div></div></div><div className="step-card"><div className="step-head"><span>03</span><div><b>Свободное время</b><small>18 декабря · пятница</small></div></div><div className="time-slots">{['10:00','11:30','12:30','14:00','15:30','17:00'].map(t=><button key={t} className={selectedTime===t?'time-selected':''} onClick={()=>setSelectedTime(t)}>{t}</button>)}</div></div><div className="step-card"><div className="step-head"><span>04</span><div><b>Контактные данные</b><small>Чтобы подтвердить запись</small></div></div><div className="form-grid"><label>Твоё имя<input placeholder="Как к тебе обращаться"/></label><label>Номер телефона<input placeholder="+7 (___) ___-__-__"/></label><label className="wide">Комментарий<textarea placeholder="Пожелания к процедуре или важные детали"/></label></div><label className="consent"><input type="checkbox"/> Согласна с условиями записи и обработки персональных данных</label></div></div><aside className="booking-summary"><Eyebrow>YOUR APPOINTMENT</Eyebrow><h3>Твоя запись</h3><div className="summary-art">✧</div><span className="summary-label">УСЛУГА</span><b>{currentService.name}</b><span className="summary-label">ДАТА И ВРЕМЯ</span><b>{selectedDate} декабря · {selectedTime}</b><div className="summary-total"><span>Итого</span><strong>{money(currentService.price)}</strong></div><button className="button-dark full" onClick={()=>setBookingDone(true)}>Подтвердить запись　↗</button><small className="summary-hint">Запись будет подтверждена после отправки заявки мастеру.</small>{bookingDone&&<div className="inline-success">✓ Заявка подготовлена. Подключим отправку мастеру на следующем этапе.</div>}</aside></div></>}
+        {page === 'appointments' && <><Heading overline="YOUR VISITS" title="Мои записи" note="Все твои встречи со студией в одном месте."/><div className="appointment-card upcoming"><div className="appointment-date"><b>18</b><span>ДЕК</span></div><div className="appointment-details"><span className="status-pill">ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ</span><h3>Объём 2D</h3><p>Пятница · 12:30 · 1 ч 45 мин</p><small>SONLASH Studio</small></div><strong>{money(2900)}</strong><button className="outline-button">Перенести</button></div><div className="section-title compact"><div><Eyebrow>HISTORY</Eyebrow><h2>Прошлые посещения</h2></div></div><div className="appointment-card"><div className="appointment-date muted-date"><b>02</b><span>НОЯ</span></div><div className="appointment-details"><span className="status-pill done">ЗАВЕРШЕНО</span><h3>Классическое наращивание</h3><p>Понедельник · 14:00</p></div><strong>{money(2500)}</strong><button className="outline-button" onClick={booking}>Повторить</button></div></>}
+        {page === 'portfolio' && <><Heading overline="OUR WORKS" title="Портфолио" note="Каждая работа — маленькая история о красоте и деталях."/><div className="portfolio-filters"><button className="filter-active">Все работы</button><button>Классика</button><button>Объёмы</button><button>Эффекты</button></div><div className="portfolio-grid">{['Натуральная классика','Мягкий 2D','Выразительный 3D','Мокрый эффект','Лёгкий акцент','Идеальный изгиб'].map((t,i)=><article className={'portfolio-item portfolio-'+i} key={t}><div className="portfolio-image"><span>SONLASH / 0{i+1}</span></div><b>{t}</b><small>{['CLASSIC','2D VOLUME','3D VOLUME','WET LOOK','NATURAL','LASH DESIGN'][i]}</small></article>)}</div></>}
+        {page === 'reviews' && <><Heading overline="KIND WORDS" title="Отзывы клиентов" note="Самое ценное — ваши впечатления и доверие."/><div className="review-summary"><strong>5.0</strong><div><div className="stars">★★★★★</div><p>На основе отзывов клиентов</p></div><button className="button-light">Оставить отзыв ↗</button></div><div className="review-grid">{(showAllReviews?['Очень уютная атмосфера, а результат просто восторг! Ношу с удовольствием.','Наконец нашла своего мастера. Всё аккуратно, комфортно и красиво.','Очень бережная работа, глаза совсем не устали. Обязательно вернусь.','Спасибо за идеальный изгиб и естественный эффект!']:['Очень уютная атмосфера, а результат просто восторг! Ношу с удовольствием.','Наконец нашла своего мастера. Всё аккуратно, комфортно и красиво.','Очень бережная работа, глаза совсем не устали. Обязательно вернусь.']).map((r,i)=><article className="review-card" key={i}><div className="stars">★★★★★</div><p>“{r}”</p><div className="review-author"><span>{['А','М','Е','К'][i]}</span><b>{['Алина','Мария','Екатерина','Ксения'][i]}</b><small>Клиент студии</small></div></article>)}</div><button className="text-link centered" onClick={()=>setShowAllReviews(!showAllReviews)}>{showAllReviews?'Свернуть':'Показать ещё отзывы'}　↗</button></>}
+        {page === 'profile' && <><Heading overline="YOUR ACCOUNT" title="Личный кабинет" note="Твои данные и история посещений."/><div className="profile-layout"><div className="profile-card"><div className="profile-avatar">{(user?.first_name??'A').slice(0,1)}</div><h2>{user?.first_name??'Добро пожаловать'}</h2><p>{user?.username?'@'+user.username:'Твой beauty-профиль'}</p><button className="outline-button">Редактировать профиль</button></div><div className="profile-options"><button><span>♧</span><div><b>Личные данные</b><small>Имя, телефон и контакты</small></div><i>↗</i></button><button onClick={()=>go('appointments')}><span>▤</span><div><b>История записей</b><small>Предстоящие и прошлые визиты</small></div><i>↗</i></button><button onClick={()=>go('reviews')}><span>☆</span><div><b>Мои отзывы</b><small>Твои впечатления о студии</small></div><i>↗</i></button><button><span>♡</span><div><b>Уведомления</b><small>Напоминания о записи</small></div><i>↗</i></button></div></div></>}
+        {page === 'dashboard' && <><Heading overline="STUDIO OVERVIEW" title="Доброе утро, мастер" note="Вот что происходит в SONLASH сегодня."/><div className="stats-grid"><div className="stat-card"><span>ЗАПИСИ СЕГОДНЯ</span><strong>4</strong><small>+1 к прошлой неделе</small></div><div className="stat-card"><span>ВЫРУЧКА ЗА МЕСЯЦ</span><strong>48 500 ₽</strong><small>Декабрь 2026</small></div><div className="stat-card"><span>НОВЫЕ КЛИЕНТЫ</span><strong>12</strong><small>За последние 30 дней</small></div><div className="stat-card"><span>СРЕДНЯЯ ОЦЕНКА</span><strong>5.0 <i>★</i></strong><small>На основе отзывов</small></div></div><div className="dashboard-columns"><section className="panel"><div className="section-title"><div><Eyebrow>18 DECEMBER</Eyebrow><h2>Сегодня по расписанию</h2></div><button className="text-link" onClick={()=>go('calendar')}>Весь календарь ↗</button></div>{[['10:00','Анна Смирнова','Классика','Завершено'],['12:30','Мария Иванова','Объём 2D','Ожидает'],['15:00','Екатерина Волкова','Мокрый эффект','Подтверждено']].map((a,i)=><div className="schedule-row" key={a[0]}><b>{a[0]}</b><div><strong>{a[1]}</strong><small>{a[2]}</small></div><span className={i===0?'schedule-done':'schedule-pending'}>{a[3]}</span></div>)}</section><section className="panel earnings"><Eyebrow>MONTHLY REVENUE</Eyebrow><h2>Выручка</h2><strong>48 500 ₽</strong><div className="bar-chart">{[35,52,43,70,56,85,62,74,92,68,80,100].map((h,i)=><i key={i} style={{height:h+'%'}}/>)}</div><div className="chart-months"><span>ЯНВ</span><span>ИЮН</span><span>ДЕК</span></div></section></div></>}
+        {page === 'calendar' && <><Heading overline="YOUR SCHEDULE" title="Календарь записей" note="Управляй расписанием и доступностью времени."/><div className="calendar-toolbar"><button>‹</button><b>Декабрь 2026</b><button>›</button><div><button className="filter-active">Неделя</button><button>Месяц</button></div></div><div className="week-grid">{['ПН 14','ВТ 15','СР 16','ЧТ 17','ПТ 18','СБ 19','ВС 20'].map((d,i)=><div className={i===4?'week-day today':'week-day'} key={d}><b>{d}</b><span>{i===4?'3 записи':i===5?'2 записи':'Свободно'}</span>{(i===4?['10:00 Анна · Классика','12:30 Мария · 2D','15:00 Катя · Мокрый']:i===5?['11:00 Ольга · 3D','14:30 Ира · Снятие']:[]).map(t=><div className="calendar-event" key={t}>{t}</div>)}</div>)}</div><div className="soft-note">Подсказка: выбери день, чтобы посмотреть записи и изменить доступность.</div></>}
+        {page === 'clients' && <><Heading overline="CLIENT DATABASE" title="Клиенты" note="История посещений и важные детали о клиентах."/><div className="table-card"><div className="table-head"><span>КЛИЕНТ</span><span>ПОСЛЕДНИЙ ВИЗИТ</span><span>ПОСЕЩЕНИЯ</span><span>ТЕЛЕФОН</span></div>{[['Анна Смирнова','18 дек 2026','8','+7 900 ***-**-12'],['Мария Иванова','12 дек 2026','4','+7 905 ***-**-34'],['Екатерина Волкова','08 дек 2026','11','+7 917 ***-**-56'],['Ольга Петрова','02 дек 2026','2','+7 987 ***-**-78']].map((c,i)=><div className="table-row" key={c[0]}><b><span className="client-dot">{c[0][0]}</span>{c[0]}</b><span>{c[1]}</span><span>{c[2]}</span><span>{c[3]}</span></div>)}</div></>}
+        {page === 'settings' && <><Heading overline="STUDIO SETTINGS" title="Настройки студии" note="Рабочее пространство и параметры записи."/><div className="settings-list"><section><Eyebrow>PROFILE</Eyebrow><h3>Информация о студии</h3><label>Название студии<input defaultValue="SONLASH Studio"/></label><label>Контактный телефон<input placeholder="+7 (___) ___-__-__"/></label><label>Адрес<input placeholder="Укажи адрес студии"/></label></section><section><Eyebrow>WORKING HOURS</Eyebrow><h3>Рабочее расписание</h3>{['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'].map((d,i)=><div className="hours-row" key={d}><b>{d}</b><span>{i===6?'Выходной':'10:00 — 19:00'}</span><input type="checkbox" defaultChecked={i!==6}/></div>)}</section><section><Eyebrow>BOOKING RULES</Eyebrow><h3>Параметры записи</h3><label>Минимум времени до записи<select defaultValue="3"><option value="1">1 час</option><option value="3">3 часа</option><option value="24">24 часа</option></select></label><label>Напоминание клиенту<select defaultValue="24"><option value="3">За 3 часа</option><option value="24">За 24 часа</option><option value="48">За 48 часов</option></select></label></section></div><button className="button-dark save-settings">Сохранить настройки　↗</button></>}
+      </div>
+      <footer className="footer"><span>© 2026 SONLASH STUDIO</span><span>MADE WITH CARE <i>✧</i></span></footer>
+    </main>
+    <nav className="mobile-tabbar">{navClient.map(n=><button key={n.id} className={page===n.id?'active':''} onClick={()=>go(n.id)}><span>{n.icon}</span>{n.label}</button>)}</nav>
+  </div>;
 }
+export default App;
