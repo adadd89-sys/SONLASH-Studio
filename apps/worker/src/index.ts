@@ -35,7 +35,9 @@ function json(data: unknown, status = 200): Response {
 
 function isMasterTelegramId(id: number | string, env: Env): boolean {
   const allowed = [env.MASTER_TELEGRAM_ID, ...(env.MASTER_TELEGRAM_IDS || '').split(',')]
-    .map(value => value.trim()).filter(Boolean);
+    .filter((value): value is string => typeof value === 'string')
+    .map(value => value.trim())
+    .filter(Boolean);
   return allowed.includes(String(id));
 }
 
