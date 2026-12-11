@@ -22,7 +22,7 @@ const navMaster: { id: Page; label: string; icon: string }[] = [
   { id: 'settings', label: 'Ещё', icon: '•••' },
 ];
 type ApiService = { id: string; name: string; description: string | null; price_minor: number; currency: string; duration_minutes: number };
-type ApiAppointment = { id: string; starts_at: string; status: string; price_minor_snapshot: number; duration_minutes_snapshot: number; service_name: string };
+type ApiAppointment = { id: string; starts_at: string; status: string; price_minor_snapshot: number; duration_minutes_snapshot: number; service_name: string; first_name?: string | null; phone_snapshot?: string | null; comment?: string | null };
 type AvailabilitySlot = { time: string; startsAt: string };
 type AvailabilityDay = { date: string; available: boolean; slots: AvailabilitySlot[] };
 function moscowDateKey(date = new Date()): string {
@@ -51,6 +51,8 @@ function App() {
   const [apiReady, setApiReady] = useState(false);
   const [apiMessage, setApiMessage] = useState('');
   const [savingBooking, setSavingBooking] = useState(false);
+  const [reschedulingId, setReschedulingId] = useState<string | null>(null);
+  const [appointmentBusy, setAppointmentBusy] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
   const [comment, setComment] = useState('');
   const [role, setRole] = useState<Role>('client');
@@ -130,6 +132,25 @@ function App() {
   }, [initData]);
   const nav = role === 'client' ? navClient : navMaster;
   const go = (next: Page) => { setPage(next); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const refreshAppointments = async () => {
+    if (!initData) return;
+    const response = await fetch('/api/appointments', { headers: { 'x-telegram-init-data': initData } });
+    if (response.ok) {
+      const data = await response.json() as { appointments?: ApiAppointment[] };
+      setAppointments(data.appointments ?? []);
+    }
+  };
+  const appointmentAction = async (id: string, action: 'confirm' | 'cancel') => {
+    setAppointmentBusy(id); setApiMessage('');
+    try {
+      const response = await fetch('/api/appointments/' + id + '/' + action, { method:'POST', headers:{'x-telegram-init-data':initData} });
+      const result = await response.json() as { error?:string };
+      if (!response.ok) throw new Error(result.error ?? 'Не удалось изменить запись.');
+      await refreshAppointments();
+      setApiMessage(action === 'confirm' ? 'Запись подтверждена.' : 'Запись отменена.');
+    } catch(error) { setApiMessage(error instanceof Error ? error.message : 'Ошибка изменения записи.'); }
+    finally { setAppointmentBusy(null); }
+  };
   const booking = () => { setBookingDone(false); go('booking'); };
   const pageTitle: Record<Page, string> = {
     home: 'Главная', services: 'Услуги', booking: 'Запись', appointments: 'Мои записи', portfolio: 'Портфолио',
@@ -161,16 +182,17 @@ function App() {
             try {
               if (!selectedSlot) throw new Error('Выбери доступное время.');
               const startsAt = selectedSlot.startsAt;
-              const response = await fetch('/api/appointments', { method:'POST', headers:{'content-type':'application/json','x-telegram-init-data':initData}, body:JSON.stringify({serviceId:currentService.id,startsAt,phone,comment}) });
+              const response = await fetch(reschedulingId ? '/api/appointments/' + reschedulingId + '/reschedule' : '/api/appointments', { method:'POST', headers:{'content-type':'application/json','x-telegram-init-data':initData}, body:JSON.stringify(reschedulingId ? {startsAt} : {serviceId:currentService.id,startsAt,phone,comment}) });
               const result = await response.json() as { error?:string };
               if (!response.ok) throw new Error(result.error ?? 'Не удалось создать запись.');
-              setBookingDone(true); setApiMessage('Заявка отправлена и сохранена. Статус: ожидает подтверждения.');
+              setBookingDone(true); setApiMessage(reschedulingId ? 'Время записи изменено.' : 'Заявка отправлена и сохранена. Статус: ожидает подтверждения.');
+              setReschedulingId(null);
               const refreshed = await fetch('/api/appointments', { headers:{'x-telegram-init-data':initData} });
               if(refreshed.ok) { const data = await refreshed.json() as {appointments?:ApiAppointment[]}; setAppointments(data.appointments ?? []); }
             } catch(error) { setApiMessage(error instanceof Error ? error.message : 'Ошибка при создании записи.'); }
             finally { setSavingBooking(false); }
           }}>{savingBooking ? 'Отправляем…' : 'Подтвердить запись　↗'}</button><small className="summary-hint">Запись будет подтверждена после отправки заявки мастеру.</small>{bookingDone&&<div className="inline-success">✓ {apiMessage}</div>}{apiMessage&&!bookingDone&&<div className="soft-note">{apiMessage}</div>}</aside></div></>}
-        {page === 'appointments' && <><Heading overline="YOUR VISITS" title="Мои записи" note="Все твои встречи со студией в одном месте."/>{appointments.length ? appointments.map(a=>{const d=new Date(a.starts_at);const status=a.status==='confirmed'?'ПОДТВЕРЖДЕНО':a.status==='completed'?'ЗАВЕРШЕНО':a.status==='cancelled'?'ОТМЕНЕНО':'ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ';return <div className="appointment-card upcoming" key={a.id}><div className="appointment-date"><b>{d.toLocaleDateString('ru-RU',{day:'2-digit'})}</b><span>{d.toLocaleDateString('ru-RU',{month:'short'}).toUpperCase()}</span></div><div className="appointment-details"><span className="status-pill">{status}</span><h3>{a.service_name}</h3><p>{d.toLocaleDateString('ru-RU',{weekday:'long'})} · {d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})} · {a.duration_minutes_snapshot} мин</p></div><strong>{money(Math.round(a.price_minor_snapshot/100))}</strong></div>}) : <div className="soft-note">{apiReady?'Пока нет записей. Выбери удобное время — и оно появится здесь.':apiMessage||'Загружаем записи…'}</div>}</>}
+        {page === 'appointments' && <><Heading overline="YOUR VISITS" title="Мои записи" note="Все твои встречи со студией в одном месте."/>{apiMessage&&<div className="soft-note">{apiMessage}</div>}{appointments.length ? appointments.map(a=>{const d=new Date(a.starts_at);const status=a.status==='confirmed'?'ПОДТВЕРЖДЕНО':a.status==='completed'?'ЗАВЕРШЕНО':a.status==='cancelled'?'ОТМЕНЕНО':a.status==='no_show'?'НЕ ПРИШЛА':'ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ';const active=['pending','confirmed'].includes(a.status);return <div className="appointment-card upcoming" key={a.id}><div className="appointment-date"><b>{d.toLocaleDateString('ru-RU',{day:'2-digit'})}</b><span>{d.toLocaleDateString('ru-RU',{month:'short'}).toUpperCase()}</span></div><div className="appointment-details"><span className="status-pill">{status}</span><h3>{a.service_name}</h3><p>{d.toLocaleDateString('ru-RU',{weekday:'long'})} · {d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})} · {a.duration_minutes_snapshot} мин</p>{role==='master'&&<small>{a.first_name??'Клиент'} {a.phone_snapshot??''}</small>}</div><strong>{money(Math.round(a.price_minor_snapshot/100))}</strong>{active&&<div className="appointment-actions">{role==='master'&&a.status==='pending'&&<button className="outline-button" disabled={appointmentBusy===a.id} onClick={()=>void appointmentAction(a.id,'confirm')}>Подтвердить</button>}{role==='client'&&<button className="outline-button" onClick={()=>{setReschedulingId(a.id);setSelectedService(serviceCatalog.some(s=>s.id===a.id)?a.id:serviceCatalog.find(s=>s.name===a.service_name)?.id??selectedService);setBookingDone(false);go('booking');}}>Перенести</button>}<button className="text-link" disabled={appointmentBusy===a.id} onClick={()=>void appointmentAction(a.id,'cancel')}>Отменить</button></div>}</div>}) : <div className="soft-note">{apiReady?'Пока нет записей. Выбери удобное время — и оно появится здесь.':apiMessage||'Загружаем записи…'}</div>}</>}
         {page === 'portfolio' && <><Heading overline="OUR WORKS" title="Портфолио" note="Каждая работа — маленькая история о красоте и деталях."/><div className="portfolio-filters"><button className="filter-active">Все работы</button><button>Классика</button><button>Объёмы</button><button>Эффекты</button></div><div className="portfolio-grid">{['Натуральная классика','Мягкий 2D','Выразительный 3D','Мокрый эффект','Лёгкий акцент','Идеальный изгиб'].map((t,i)=><article className={'portfolio-item portfolio-'+i} key={t}><div className="portfolio-image"><span>SONLASH / 0{i+1}</span></div><b>{t}</b><small>{['CLASSIC','2D VOLUME','3D VOLUME','WET LOOK','NATURAL','LASH DESIGN'][i]}</small></article>)}</div></>}
         {page === 'reviews' && <><Heading overline="KIND WORDS" title="Отзывы клиентов" note="Самое ценное — ваши впечатления и доверие."/><div className="review-summary"><strong>5.0</strong><div><div className="stars">★★★★★</div><p>На основе отзывов клиентов</p></div><button className="button-light">Оставить отзыв ↗</button></div><div className="review-grid">{(showAllReviews?['Очень уютная атмосфера, а результат просто восторг! Ношу с удовольствием.','Наконец нашла своего мастера. Всё аккуратно, комфортно и красиво.','Очень бережная работа, глаза совсем не устали. Обязательно вернусь.','Спасибо за идеальный изгиб и естественный эффект!']:['Очень уютная атмосфера, а результат просто восторг! Ношу с удовольствием.','Наконец нашла своего мастера. Всё аккуратно, комфортно и красиво.','Очень бережная работа, глаза совсем не устали. Обязательно вернусь.']).map((r,i)=><article className="review-card" key={i}><div className="stars">★★★★★</div><p>“{r}”</p><div className="review-author"><span>{['А','М','Е','К'][i]}</span><b>{['Алина','Мария','Екатерина','Ксения'][i]}</b><small>Клиент студии</small></div></article>)}</div><button className="text-link centered" onClick={()=>setShowAllReviews(!showAllReviews)}>{showAllReviews?'Свернуть':'Показать ещё отзывы'}　↗</button></>}
         {page === 'profile' && <><Heading overline="YOUR ACCOUNT" title="Личный кабинет" note="Твои данные и история посещений."/><div className="profile-layout"><div className="profile-card"><div className="profile-avatar">{(user?.first_name??'A').slice(0,1)}</div><h2>{user?.first_name??'Добро пожаловать'}</h2><p>{user?.username?'@'+user.username:'Твой beauty-профиль'}</p><button className="outline-button">Редактировать профиль</button></div><div className="profile-options"><button><span>♧</span><div><b>Личные данные</b><small>Имя, телефон и контакты</small></div><i>↗</i></button><button onClick={()=>go('appointments')}><span>▤</span><div><b>История записей</b><small>Предстоящие и прошлые визиты</small></div><i>↗</i></button><button onClick={()=>go('reviews')}><span>☆</span><div><b>Мои отзывы</b><small>Твои впечатления о студии</small></div><i>↗</i></button><button><span>♡</span><div><b>Уведомления</b><small>Напоминания о записи</small></div><i>↗</i></button></div></div></>}
