@@ -445,32 +445,64 @@ export default {
     }
 
     if (url.pathname === '/telegram/setup') {
-      const page = (message = '') => new Response(`<!doctype html>
+      const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      })[char] || char);
+      const page = (message = '', details = '') => new Response(`<!doctype html>
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Подключение SONLASH Studio</title>
-<body style="font:16px system-ui;max-width:440px;margin:48px auto;padding:0 20px;color:#29232a">
-<h2>Подключение Telegram</h2>
-<p>Вставь значение <b>TELEGRAM_WEBHOOK_SECRET</b>, которое ты сохранил в Cloudflare. Токен бота вводить не нужно.</p>
+<title>Диагностика Telegram — SONLASH Studio</title>
+<body style="font:16px system-ui;max-width:520px;margin:36px auto;padding:0 20px;color:#29232a">
+<h2>Подключение и диагностика Telegram</h2>
+<p>Вставь значение <b>TELEGRAM_WEBHOOK_SECRET</b>, сохранённое в Cloudflare. Токен бота сюда вводить не нужно.</p>
 <form method="post">
 <input name="secret" type="password" autocomplete="off" required minlength="32" placeholder="Webhook secret" style="box-sizing:border-box;width:100%;padding:14px;border:1px solid #ccc;border-radius:10px">
-<button style="margin-top:12px;padding:13px 18px;border:0;border-radius:10px;background:#222;color:white">Подключить бота</button>
+<button style="margin-top:12px;padding:13px 18px;border:0;border-radius:10px;background:#222;color:white">Проверить подключение</button>
 </form>
-<p role="status">${message}</p>
+<p role="status" style="white-space:pre-wrap;overflow-wrap:anywhere">${message}</p>
+${details}
 </body></html>`, {headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"}});
       if (request.method === 'GET') return page();
       if (request.method === 'POST') {
         const form = await request.formData();
         const supplied = String(form.get('secret') || '');
         if (!supplied || supplied !== env.TELEGRAM_WEBHOOK_SECRET) return new Response('Неверный webhook secret', {status:401,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'}});
-        const webhookUrl = new URL('/telegram/webhook', env.WEBAPP_URL).toString();
-        const telegramResponse = await fetch('https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/setWebhook', {
-          method:'POST',
-          headers:{'content-type':'application/json'},
-          body:JSON.stringify({url:webhookUrl,secret_token:env.TELEGRAM_WEBHOOK_SECRET,allowed_updates:['message']})
-        });
-        const result = await telegramResponse.json() as {ok?:boolean;description?:string};
-        if (!telegramResponse.ok || !result.ok) return page('Telegram не подтвердил регистрацию. Проверь секреты Worker и повтори попытку.');
-        return page('Готово! Бот подключён. Теперь открой @SONLASH_bot и нажми /start.');
+        if (!env.TELEGRAM_BOT_TOKEN) return page('Ошибка: в Worker не задан TELEGRAM_BOT_TOKEN.');
+        const api = 'https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/';
+        const callTelegram = async (method: string, body?: unknown) => {
+          const response = await fetch(api + method, body === undefined ? {} : {
+            method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body)
+          });
+          return await response.json() as {ok?:boolean;description?:string;result?:any};
+        };
+        try {
+          const me = await callTelegram('getMe');
+          if (!me.ok || !me.result) return page('Telegram API не смог определить бота: ' + escapeHtml(me.description || 'неизвестная ошибка'));
+          const webhookUrl = new URL('/telegram/webhook', env.WEBAPP_URL).toString();
+          const set = await callTelegram('setWebhook', {
+            url:webhookUrl, secret_token:env.TELEGRAM_WEBHOOK_SECRET, allowed_updates:['message']
+          });
+          const info = await callTelegram('getWebhookInfo');
+          if (!info.ok || !info.result) return page('Бот найден, но Telegram не вернул состояние webhook: ' + escapeHtml(info.description || 'неизвестная ошибка'));
+          const hook = info.result;
+          const rows = [
+            ['Бот', '@' + (me.result.username || 'username не задан')],
+            ['Webhook URL', hook.url || 'не установлен'],
+            ['Ожидают обработки', String(hook.pending_update_count ?? 0)],
+            ['Последняя ошибка Telegram', hook.last_error_message || 'нет'],
+            ['Время последней ошибки', hook.last_error_date ? new Date(hook.last_error_date * 1000).toLocaleString('ru-RU', {timeZone:env.MASTER_TIMEZONE || 'Europe/Moscow'}) : 'нет'],
+            ['Разрешённые события', Array.isArray(hook.allowed_updates) ? hook.allowed_updates.join(', ') : 'по умолчанию']
+          ];
+          const details = '<section style="margin-top:22px;padding:16px;border:1px solid #ddd;border-radius:12px"><h3>Результат проверки</h3><dl>' +
+            rows.map(([label,value]) => '<dt style="font-weight:600;margin-top:12px">' + escapeHtml(label) + '</dt><dd style="margin:3px 0;overflow-wrap:anywhere">' + escapeHtml(value) + '</dd>').join('') +
+            '</dl></section>';
+          const success = set.ok && hook.url === webhookUrl;
+          const status = success
+            ? 'Webhook зарегистрирован. Проверка выполнена.'
+            : 'Есть проблема при регистрации webhook: ' + escapeHtml(set.description || 'адрес webhook не совпадает с ожидаемым.');
+          return page(status, details);
+        } catch (error) {
+          return page('Не удалось выполнить диагностику: ' + escapeHtml(error instanceof Error ? error.message : 'неизвестная ошибка'));
+        }
       }
       return new Response('Method not allowed',{status:405,headers:{allow:'GET, POST'}});
     }
