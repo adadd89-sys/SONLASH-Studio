@@ -152,7 +152,7 @@ export default {
       if(!user)return json({error:'Unauthorized'},401);
       if(user.role==='master')return json({error:'Master accounts cannot submit client reviews'},403);
       const body=await request.json().catch(()=>null) as {appointmentId?:string;rating?:number;comment?:string}|null;
-      if(!body?.appointmentId||!Number.isInteger(body.rating)||body.rating!<1||body.rating!>5||typeof body.comment!=='string'||body.comment.length>1000)
+      if(!body?.appointmentId||typeof body.rating!=='number'||!Number.isInteger(body.rating)||body.rating<1||body.rating>5||typeof body.comment!=='string'||body.comment.length>1000)
         return json({error:'appointmentId, rating (1–5) and comment are required'},400);
       const appointment=await env.DB.prepare("SELECT id FROM appointments WHERE id=? AND user_id=? AND status='completed'")
         .bind(body.appointmentId,user.id).first<{id:string}>();
