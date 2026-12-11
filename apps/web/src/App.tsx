@@ -316,7 +316,7 @@ function App() {
     home: 'Главная', services: 'Услуги', booking: 'Запись', appointments: 'Мои записи', portfolio: 'Портфолио',
     reviews: 'Отзывы', profile: 'Профиль', dashboard: 'Обзор студии', calendar: 'Календарь', clients: 'Клиенты', settings: 'Настройки',
   };
-  return <div className="app-shell">
+  return <div className={`app-shell ${role === "master" ? "master-mode" : "client-mode"} ${page === "dashboard" ? "dashboard-mode" : ""}`}>
     {showSplash && <div className="sonlash-splash" aria-label="SONLASH Studio — загрузка"><div className="splash-glow"/><div className="splash-mark">S</div><div className="splash-wordmark">SONLASH <i>Studio</i></div><div className="splash-tagline">BEAUTY IN EVERY DETAIL</div><div className="splash-loader"><span/></div></div>}
     <aside className="sidebar">
       <button className="brand-lockup" onClick={() => go(role === 'client' ? 'home' : 'dashboard')}><span className="brand-symbol">S</span><span><b>SONLASH</b><i>Studio</i></span></button>
