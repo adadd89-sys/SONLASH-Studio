@@ -12,8 +12,9 @@ const services: ServiceCard[] = [
   { id: 'remove', name: 'Снятие ресниц', detail: 'Бережное снятие без повреждений', duration: '30 мин', price: 1000, tag: 'CARE' },
 ];
 const navClient: { id: Page; label: string; icon: string }[] = [
-  { id: 'home', label: 'Главная', icon: '⌂' }, { id: 'services', label: 'Услуги', icon: '✧' },
-  { id: 'booking', label: 'Запись', icon: '＋' }, { id: 'appointments', label: 'Мои записи', icon: '▤' },
+  { id: 'home', label: 'Главная', icon: '⌂' },
+  { id: 'booking', label: 'Запись', icon: '▦' },
+  { id: 'portfolio', label: 'Портфолио', icon: '♡' },
   { id: 'profile', label: 'Профиль', icon: '○' },
 ];
 const navMaster: { id: Page; label: string; icon: string }[] = [
@@ -108,9 +109,9 @@ function App() {
     if(!tg)return;
     tg.ready(); tg.expand();
     try{tg.setHeaderColor('#FDF6F5');tg.setBackgroundColor('#FDF6F5');}catch{}
-    const sync=()=>document.documentElement.style.setProperty('--tg-viewport-height',(tg.viewportHeight||window.innerHeight)+'px');
-    sync(); tg.onEvent('viewportChanged',sync);
-    return ()=>{try{tg.offEvent('viewportChanged',sync);}catch{}}
+    const sync=()=>document.documentElement.style.setProperty('--tg-viewport-height',(tg.viewportHeight||tg.viewportStableHeight||window.innerHeight)+'px');
+    sync(); tg.onEvent('viewportChanged',sync); tg.onEvent('viewportStable',sync);
+    return ()=>{try{tg.offEvent('viewportChanged',sync);tg.offEvent('viewportStable',sync);}catch{}}
   }, []);
   useEffect(() => () => { if (musicTimer.current !== null) window.clearInterval(musicTimer.current); void ambientAudio.current?.close(); }, []);
   const toggleAmbientMusic = async () => {
