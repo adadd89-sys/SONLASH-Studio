@@ -70,7 +70,7 @@ export default {
       const serviceId = url.searchParams.get('serviceId') || '';
       const from = url.searchParams.get('from') || '';
       const days = Math.min(62, Math.max(1, Number(url.searchParams.get('days') || 42)));
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(from) || !Number.isInteger(days)) return json({ error:'from must be YYYY-MM-DD and days must be an integer' }, 400);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !Number.isInteger(days)) return json({ error:'from must be YYYY-MM-DD and days must be an integer' }, 400);
       const service = await env.DB.prepare('SELECT id, duration_minutes FROM services WHERE id = ? AND is_active = 1')
         .bind(serviceId).first<{ id:string; duration_minutes:number }>();
       if (!service) return json({ error:'Service not found' }, 404);
