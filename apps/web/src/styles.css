@@ -12,3 +12,34 @@
 @media(max-width:760px){.hours-row{grid-template-columns:1fr 82px 82px;gap:6px}.hours-toggle{grid-column:1/-1}.service-editor{grid-template-columns:1fr}.service-edit-fields{grid-template-columns:1fr 1fr}.schedule-actions{width:100%;margin-left:0}.appointment-actions{grid-column:1/-1}}
 
 .review-form{max-width:620px;margin-top:24px;display:grid;gap:12px}.review-form h2{margin:0 0 6px}.review-form label{display:grid;gap:6px;color:var(--muted);font-size:12px}.review-form input,.review-form select,.review-form textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;background:#fffdfa;color:var(--ink);font:inherit}.review-form textarea{min-height:100px;resize:vertical}.review-form .button-dark{justify-self:start}
+
+/* SONLASH eyelash blink loading screen */
+.app-loader{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:#f7f0eb;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .45s ease,visibility .45s ease}
+.app-loader.is-visible{opacity:1;visibility:visible}
+.loader-mark{display:grid;justify-items:center;gap:8px;color:#76564f;letter-spacing:3px}
+.loader-mark strong{font:500 19px 'Playfair Display';letter-spacing:4px;margin-top:8px}
+.loader-mark small{font-size:8px;letter-spacing:5px;color:#aa8d83}
+.loader-eye{width:84px;height:38px;position:relative;display:block;overflow:hidden}
+.loader-eye:before{content:'';position:absolute;left:8px;right:8px;top:8px;height:22px;border:2px solid #9b756d;border-top-color:transparent;border-radius:0 0 50% 50%;transform:rotate(180deg)}
+.loader-eye i{position:absolute;width:18px;height:18px;border-radius:50%;background:#9b756d;left:33px;top:9px;animation:lash-eye-blink 1.55s ease-in-out infinite;transform-origin:center}
+.loader-eye b{position:absolute;left:8px;right:8px;top:7px;height:3px;border-radius:50%;background:#9b756d;transform-origin:center;animation:lash-lid-blink 1.55s ease-in-out infinite}
+@keyframes lash-eye-blink{0%,38%,48%,100%{transform:scaleY(1);opacity:1}42%,45%{transform:scaleY(.08);opacity:.2}}
+@keyframes lash-lid-blink{0%,38%,48%,100%{transform:scaleY(1)}42%,45%{transform:scaleY(8)}}
+.tile-art{width:100%;height:106px;overflow:hidden;margin:12px 0 10px;border-radius:6px;background:#f1e7e1}
+.tile-art img{width:100%;height:100%;display:block;object-fit:cover;transition:transform .5s ease}
+.service-tile:hover .tile-art img{transform:scale(1.06)}
+.service-row{grid-template-columns:45px 112px 1fr 130px 100px 36px}
+.service-row-photo{width:112px;height:82px;object-fit:cover;border-radius:6px}
+.service-row-main{min-width:0}
+.booking-admin-toolbar{display:flex;justify-content:space-between;align-items:center;margin:-10px 0 16px;color:var(--muted);font-size:11px}
+.admin-booking-list{display:grid;gap:10px}
+.admin-booking-card{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:16px;align-items:center;padding:17px;background:#fffdfa;border:1px solid var(--line);border-radius:9px}
+.admin-booking-time{display:grid;gap:5px;color:#96736a}
+.admin-booking-time b{font:500 15px 'Playfair Display';text-transform:capitalize}
+.admin-booking-time strong{font-size:17px}
+.admin-booking-info{display:grid;gap:4px;min-width:0}
+.admin-booking-info h3{margin:0;font:500 17px 'Playfair Display'}
+.admin-booking-info>b{font-size:11px}
+.admin-booking-info>span,.admin-booking-info>small,.admin-booking-info>p{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.admin-booking-info p{margin:3px 0}
+@media(max-width:760px){.service-row{grid-template-columns:28px 78px 1fr 34px;gap:8px}.service-row-photo{width:78px;height:72px;grid-column:2;grid-row:1/4}.service-row-main{grid-column:3;grid-row:1/3}.service-row-time{grid-column:3;grid-row:3}.service-row-price{grid-column:3;grid-row:4}.round-arrow{grid-column:4;grid-row:1/5}.admin-booking-card{grid-template-columns:64px minmax(0,1fr);gap:10px;padding:13px}.admin-booking-card>.schedule-actions{grid-column:1/-1}.admin-booking-time b{font-size:12px}.admin-booking-info h3{font-size:15px}}
