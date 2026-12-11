@@ -12,3 +12,19 @@ CREATE TABLE IF NOT EXISTS portfolio (id TEXT PRIMARY KEY, title TEXT, descripti
 CREATE TABLE IF NOT EXISTS notifications (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), appointment_id TEXT REFERENCES appointments(id), kind TEXT NOT NULL, scheduled_at INTEGER NOT NULL, sent_at INTEGER, status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','sent','failed','skipped')), error TEXT, idempotency_key TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL DEFAULT (unixepoch()));
 CREATE INDEX IF NOT EXISTS idx_notifications_due ON notifications(status, scheduled_at);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL DEFAULT (unixepoch()));
+
+INSERT OR IGNORE INTO services (id, name, description, price_minor, currency, duration_minutes, sort_order) VALUES
+  ('classic', 'Классика', 'Естественный выразительный взгляд', 250000, 'RUB', 90, 1),
+  ('2d', 'Объём 2D', 'Мягкий объём и воздушность', 290000, 'RUB', 105, 2),
+  ('3d', 'Объём 3D', 'Более яркий и насыщенный эффект', 330000, 'RUB', 120, 3),
+  ('wet', 'Мокрый эффект', 'Текстурные выразительные лучики', 310000, 'RUB', 105, 4),
+  ('remove', 'Снятие', 'Бережное снятие без повреждений', 50000, 'RUB', 30, 5);
+
+INSERT OR IGNORE INTO working_hours (weekday, start_time, end_time, is_working) VALUES
+  (0, '10:00', '19:00', 0),
+  (1, '10:00', '19:00', 1),
+  (2, '10:00', '19:00', 1),
+  (3, '10:00', '19:00', 1),
+  (4, '10:00', '19:00', 1),
+  (5, '10:00', '19:00', 1),
+  (6, '10:00', '19:00', 1);
