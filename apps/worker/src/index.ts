@@ -137,6 +137,60 @@ export default {
       return json({ ok: true, user: { ...user, role } });
     }
 
+    if (url.pathname === '/api/reviews' && request.method === 'GET') {
+      const result=await env.DB.prepare(`
+        SELECT r.id,r.rating,r.comment,r.created_at,u.first_name,s.name AS service_name
+        FROM reviews r JOIN users u ON u.id=r.user_id
+        JOIN appointments a ON a.id=r.appointment_id JOIN services s ON s.id=a.service_id
+        WHERE r.status='published' ORDER BY r.created_at DESC LIMIT 100
+      `).all();
+      return json({reviews:result.results});
+    }
+
+    if (url.pathname === '/api/reviews' && request.method === 'POST') {
+      const user=await authenticate(request,env);
+      if(!user)return json({error:'Unauthorized'},401);
+      if(user.role==='master')return json({error:'Master accounts cannot submit client reviews'},403);
+      const body=await request.json().catch(()=>null) as {appointmentId?:string;rating?:number;comment?:string}|null;
+      if(!body?.appointmentId||!Number.isInteger(body.rating)||body.rating!<1||body.rating!>5||typeof body.comment!=='string'||body.comment.length>1000)
+        return json({error:'appointmentId, rating (1–5) and comment are required'},400);
+      const appointment=await env.DB.prepare("SELECT id FROM appointments WHERE id=? AND user_id=? AND status='completed'")
+        .bind(body.appointmentId,user.id).first<{id:string}>();
+      if(!appointment)return json({error:'A review is available only after a completed appointment'},409);
+      try {
+        const id=crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO reviews (id,appointment_id,user_id,rating,comment,status) VALUES (?,?,?,?,?,'pending')")
+          .bind(id,appointment.id,user.id,body.rating,body.comment.trim()||null).run();
+        return json({ok:true,id,status:'pending'},201);
+      } catch {
+        return json({error:'A review for this appointment has already been submitted'},409);
+      }
+    }
+
+    if (url.pathname === '/api/admin/reviews' && request.method === 'GET') {
+      const user=await authenticate(request,env);
+      if(!user||user.role!=='master')return json({error:'Forbidden'},403);
+      const result=await env.DB.prepare(`
+        SELECT r.id,r.rating,r.comment,r.status,r.created_at,u.first_name,s.name AS service_name
+        FROM reviews r JOIN users u ON u.id=r.user_id
+        JOIN appointments a ON a.id=r.appointment_id JOIN services s ON s.id=a.service_id
+        ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END,r.created_at DESC LIMIT 200
+      `).all();
+      return json({reviews:result.results});
+    }
+
+    const reviewModeration=url.pathname.match(/^\/api\/admin\/reviews\/([a-f0-9-]+)\/moderate$/i);
+    if(reviewModeration&&request.method==='POST'){
+      const user=await authenticate(request,env);
+      if(!user||user.role!=='master')return json({error:'Forbidden'},403);
+      const body=await request.json().catch(()=>null) as {status?:string}|null;
+      if(!body||!['published','rejected'].includes(body.status??''))return json({error:'status must be published or rejected'},400);
+      const result=await env.DB.prepare("UPDATE reviews SET status=?,moderated_at=unixepoch() WHERE id=? AND status='pending'")
+        .bind(body.status,reviewModeration[1]).run();
+      if(!result.meta.changes)return json({error:'Pending review not found'},404);
+      return json({ok:true,status:body.status});
+    }
+
     if (url.pathname === '/api/admin/working-hours' && request.method === 'GET') {
       const user = await authenticate(request, env);
       if (!user || user.role !== 'master') return json({ error: 'Forbidden' }, 403);
