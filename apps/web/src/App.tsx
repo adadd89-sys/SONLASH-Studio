@@ -23,6 +23,21 @@ const navMaster: { id: Page; label: string; icon: string }[] = [
 ];
 type ApiService = { id: string; name: string; description: string | null; price_minor: number; currency: string; duration_minutes: number };
 type ApiAppointment = { id: string; starts_at: string; status: string; price_minor_snapshot: number; duration_minutes_snapshot: number; service_name: string };
+type AvailabilitySlot = { time: string; startsAt: string };
+type AvailabilityDay = { date: string; available: boolean; slots: AvailabilitySlot[] };
+function moscowDateKey(date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Moscow', year:'numeric', month:'2-digit', day:'2-digit' }).format(date);
+}
+function shiftDate(date: string, days: number): string {
+  const value = new Date(date + 'T12:00:00Z');
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0,10);
+}
+function mondayGridStart(month: string): string {
+  const first = month + '-01';
+  const weekday = new Date(first + 'T12:00:00Z').getUTCDay();
+  return shiftDate(first, -((weekday + 6) % 7));
+}
 const money = (n: number) => new Intl.NumberFormat('ru-RU').format(n) + ' ₽';
 
 function Eyebrow({ children }: { children: React.ReactNode }) { return <div className="eyebrow">{children}</div>; }
@@ -40,8 +55,11 @@ function App() {
   const [comment, setComment] = useState('');
   const [role, setRole] = useState<Role>('client');
   const [selectedService, setSelectedService] = useState('2d');
-  const [selectedDate, setSelectedDate] = useState(18);
-  const [selectedTime, setSelectedTime] = useState('12:30');
+  const [selectedDate, setSelectedDate] = useState(moscowDateKey());
+  const [calendarMonth, setCalendarMonth] = useState(moscowDateKey().slice(0,7) + '-01');
+  const [availability, setAvailability] = useState<Record<string, AvailabilityDay>>({});
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [selectedTime, setSelectedTime] = useState('');
   const [bookingDone, setBookingDone] = useState(false);
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -54,6 +72,38 @@ function App() {
   }, []);
   const currentService = serviceCatalog.find(s => s.id === selectedService) ?? serviceCatalog[1];
   const initData = window.Telegram?.WebApp.initData ?? '';
+  const calendarDates = useMemo(() => Array.from({length:42}, (_,i) => shiftDate(mondayGridStart(calendarMonth), i)), [calendarMonth]);
+  const selectedSlot = availability[selectedDate]?.slots.find(slot => slot.time === selectedTime);
+  useEffect(() => {
+    let active = true;
+    const loadAvailability = async () => {
+      setAvailabilityLoading(true);
+      try {
+        const from = mondayGridStart(calendarMonth);
+        const response = await fetch('/api/availability?serviceId=' + encodeURIComponent(selectedService) + '&from=' + from + '&days=42');
+        if (!response.ok) throw new Error('Не удалось загрузить свободное время.');
+        const data = await response.json() as { days?: AvailabilityDay[] };
+        if (!active) return;
+        const next = Object.fromEntries((data.days ?? []).map(day => [day.date, day]));
+        setAvailability(next);
+        setSelectedDate(current => {
+          if (next[current]?.slots.length) return current;
+          const first = (data.days ?? []).find(day => day.slots.length > 0);
+          return first?.date ?? current;
+        });
+        const currentSlots = next[selectedDate]?.slots ?? [];
+        const firstSlot = currentSlots[0] ?? (data.days ?? []).find(day => day.slots.length)?.slots[0];
+        setSelectedTime(firstSlot?.time ?? '');
+      } catch (error) {
+        if (active) setApiMessage(error instanceof Error ? error.message : 'Ошибка загрузки календаря.');
+      } finally {
+        if (active) setAvailabilityLoading(false);
+      }
+    };
+    void loadAvailability();
+    return () => { active = false; };
+  }, [calendarMonth, selectedService]);
+
   useEffect(() => {
     let active = true;
     const load = async () => {
@@ -104,11 +154,12 @@ function App() {
           <section className="quote-band"><span>“</span><p>Красивые ресницы — это не про перемены. Это про то, чтобы увидеть себя ещё прекраснее.</p><small>SONLASH STUDIO · CARE WITH LOVE</small></section>
         </>}
         {page === 'services' && <><Heading overline="OUR SERVICES" title="Услуги и цены" note="Подберём эффект, который подчеркнёт именно твой взгляд."/><div className="service-list-full">{serviceCatalog.map((s,i)=><article className="service-row" key={s.id}><div className="service-row-no">0{i+1}</div><div className="service-row-main"><span>{s.tag}</span><h3>{s.name}</h3><p>{s.detail}</p></div><div className="service-row-time">◷ {s.duration}</div><div className="service-row-price">{money(s.price)}</div><button className="round-arrow" onClick={()=>{setSelectedService(s.id);booking();}}>↗</button></article>)}</div><div className="soft-note">✧　Длительность и стоимость могут зависеть от исходного состояния ресниц. Точные детали обсудим перед процедурой.</div></>}
-        {page === 'booking' && <><Heading overline="BOOK YOUR MOMENT" title="Запись онлайн" note="Всего несколько шагов — и время для себя уже забронировано."/><div className="booking-layout"><div className="booking-main"><div className="step-card"><div className="step-head"><span>01</span><div><b>Выбери услугу</b><small>Что будем создавать сегодня?</small></div></div><div className="booking-services">{serviceCatalog.map(s=><button key={s.id} className={selectedService===s.id?'chosen':''} onClick={()=>setSelectedService(s.id)}><span className="radio-dot"/><span><b>{s.name}</b><small>{s.duration}</small></span><strong>{money(s.price)}</strong></button>)}</div></div><div className="step-card"><div className="step-head"><span>02</span><div><b>Выбери дату</b><small>Доступные даты отмечены точкой</small></div></div><div className="calendar-mini"><div className="calendar-month"><b>Декабрь 2026</b><span>‹　›</span></div><div className="calendar-days">{['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС'].map(d=><small key={d}>{d}</small>)}{Array.from({length:31},(_,i)=>i+1).map(d=><button key={d} disabled={d<11||[13,20,27].includes(d)} className={selectedDate===d?'day-selected':''} onClick={()=>setSelectedDate(d)}>{d}{![13,20,27].includes(d)&&d>=11&&<i/>}</button>)}</div></div></div><div className="step-card"><div className="step-head"><span>03</span><div><b>Свободное время</b><small>18 декабря · пятница</small></div></div><div className="time-slots">{['10:00','11:30','12:30','14:00','15:30','17:00'].map(t=><button key={t} className={selectedTime===t?'time-selected':''} onClick={()=>setSelectedTime(t)}>{t}</button>)}</div></div><div className="step-card"><div className="step-head"><span>04</span><div><b>Контактные данные</b><small>Чтобы подтвердить запись</small></div></div><div className="form-grid"><label>Твоё имя<input placeholder="Как к тебе обращаться"/></label><label>Номер телефона<input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+7 (___) ___-__-__"/></label><label className="wide">Комментарий<textarea value={comment} onChange={e=>setComment(e.target.value)} placeholder="Пожелания к процедуре или важные детали"/></label></div><label className="consent"><input type="checkbox"/> Согласна с условиями записи и обработки персональных данных</label></div></div><aside className="booking-summary"><Eyebrow>YOUR APPOINTMENT</Eyebrow><h3>Твоя запись</h3><div className="summary-art">✧</div><span className="summary-label">УСЛУГА</span><b>{currentService.name}</b><span className="summary-label">ДАТА И ВРЕМЯ</span><b>{selectedDate} декабря · {selectedTime}</b><div className="summary-total"><span>Итого</span><strong>{money(currentService.price)}</strong></div><button className="button-dark full" disabled={savingBooking} onClick={async ()=>{
+        {page === 'booking' && <><Heading overline="BOOK YOUR MOMENT" title="Запись онлайн" note="Всего несколько шагов — и время для себя уже забронировано."/><div className="booking-layout"><div className="booking-main"><div className="step-card"><div className="step-head"><span>01</span><div><b>Выбери услугу</b><small>Что будем создавать сегодня?</small></div></div><div className="booking-services">{serviceCatalog.map(s=><button key={s.id} className={selectedService===s.id?'chosen':''} onClick={()=>setSelectedService(s.id)}><span className="radio-dot"/><span><b>{s.name}</b><small>{s.duration}</small></span><strong>{money(s.price)}</strong></button>)}</div></div><div className="step-card"><div className="step-head"><span>02</span><div><b>Выбери дату</b><small>Доступные даты отмечены точкой</small></div></div><div className="calendar-mini"><div className="calendar-month"><button type="button" aria-label="Предыдущий месяц" onClick={()=>setCalendarMonth(current=>{const d=new Date(current+'T12:00:00Z');d.setUTCMonth(d.getUTCMonth()-1);return d.toISOString().slice(0,7)+'-01';})}>‹</button><b>{new Date(calendarMonth+'T12:00:00+03:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric',timeZone:'Europe/Moscow'})}</b><button type="button" aria-label="Следующий месяц" onClick={()=>setCalendarMonth(current=>{const d=new Date(current+'T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+1);return d.toISOString().slice(0,7)+'-01';})}>›</button></div><div className="calendar-days">{['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС'].map(d=><small key={d}>{d}</small>)}{calendarDates.map(date=>{const day=availability[date];const inMonth=date.slice(0,7)===calendarMonth.slice(0,7);return <button type="button" key={date} disabled={!day?.slots.length||!inMonth||availabilityLoading} className={selectedDate===date?'day-selected':''} onClick={()=>{setSelectedDate(date);setSelectedTime(day?.slots[0]?.time??'');}}>{Number(date.slice(-2))}{day?.slots.length>0&&<i/>}</button>})}</div>{availabilityLoading&&<small className="summary-hint">Обновляем свободные даты…</small>}</div></div><div className="step-card"><div className="step-head"><span>03</span><div><b>Свободное время</b><small>{new Date(selectedDate+'T12:00:00+03:00').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Moscow'})}</small></div></div><div className="time-slots">{(availability[selectedDate]?.slots??[]).map(slot=><button type="button" key={slot.startsAt} className={selectedTime===slot.time?'time-selected':''} onClick={()=>setSelectedTime(slot.time)}>{slot.time}</button>)}{!availabilityLoading&&!availability[selectedDate]?.slots.length&&<small className="summary-hint">На эту дату свободного времени нет. Выбери другой день.</small>}</div></div><div className="step-card"><div className="step-head"><span>04</span><div><b>Контактные данные</b><small>Чтобы подтвердить запись</small></div></div><div className="form-grid"><label>Твоё имя<input placeholder="Как к тебе обращаться"/></label><label>Номер телефона<input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+7 (___) ___-__-__"/></label><label className="wide">Комментарий<textarea value={comment} onChange={e=>setComment(e.target.value)} placeholder="Пожелания к процедуре или важные детали"/></label></div><label className="consent"><input type="checkbox"/> Согласна с условиями записи и обработки персональных данных</label></div></div><aside className="booking-summary"><Eyebrow>YOUR APPOINTMENT</Eyebrow><h3>Твоя запись</h3><div className="summary-art">✧</div><span className="summary-label">УСЛУГА</span><b>{currentService.name}</b><span className="summary-label">ДАТА И ВРЕМЯ</span><b>{new Date(selectedDate+'T12:00:00+03:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'Europe/Moscow'})} · {selectedTime || 'время не выбрано'}</b><div className="summary-total"><span>Итого</span><strong>{money(currentService.price)}</strong></div><button className="button-dark full" disabled={savingBooking || !selectedSlot || availabilityLoading} onClick={async ()=>{
             if (!initData) { setApiMessage('Для реальной записи открой приложение из Telegram.'); return; }
             setSavingBooking(true); setApiMessage(''); setBookingDone(false);
             try {
-              const startsAt = '2026-12-' + String(selectedDate).padStart(2, '0') + 'T' + selectedTime + ':00+03:00';
+              if (!selectedSlot) throw new Error('Выбери доступное время.');
+              const startsAt = selectedSlot.startsAt;
               const response = await fetch('/api/appointments', { method:'POST', headers:{'content-type':'application/json','x-telegram-init-data':initData}, body:JSON.stringify({serviceId:currentService.id,startsAt,phone,comment}) });
               const result = await response.json() as { error?:string };
               if (!response.ok) throw new Error(result.error ?? 'Не удалось создать запись.');
