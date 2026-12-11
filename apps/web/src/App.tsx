@@ -83,6 +83,7 @@ function App() {
   const [phone, setPhone] = useState('');
   const [comment, setComment] = useState('');
   const [role, setRole] = useState<Role>('client');
+  const [isMasterAccount, setIsMasterAccount] = useState(false);
   const [selectedService, setSelectedService] = useState('2d');
   const [selectedDate, setSelectedDate] = useState(moscowDateKey());
   const [calendarMonth, setCalendarMonth] = useState(moscowDateKey().slice(0,7) + '-01');
@@ -246,7 +247,7 @@ function App() {
           const auth = await fetch('/api/auth/telegram', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({initData}) });
           if (!auth.ok) throw new Error('Не удалось подтвердить Telegram-профиль. Перезапусти приложение через бота.');
           const authData = await auth.json() as { user?: { role?: Role } };
-          if (active && authData.user?.role) setRole(authData.user.role);
+          if (active && authData.user?.role) { setRole(authData.user.role); setIsMasterAccount(authData.user.role === 'master'); }
           const ar = await fetch('/api/appointments', { headers:{'x-telegram-init-data':initData} });
           if (ar.ok) { const data = await ar.json() as { appointments?:ApiAppointment[] }; if(active) setAppointments(data.appointments ?? []); }
           if(active) setApiReady(true);
@@ -257,6 +258,7 @@ function App() {
     return () => { active = false; };
   }, [initData]);
   const nav = role === 'client' ? navClient : navMaster;
+  const switchMode = () => { const nextRole: Role = role === 'master' ? 'client' : 'master'; setRole(nextRole); setPage(nextRole === 'master' ? 'dashboard' : 'home'); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const go = (next: Page) => { setPage(next); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const refreshAppointments = async () => {
     if (!initData) return;
@@ -340,8 +342,8 @@ function App() {
       <div className="sidebar-bottom"><div className="support-card"><span className="support-spark">✧</span><b>Время для себя</b><p>Небольшой ритуал красоты начинается здесь.</p><button onClick={booking}>Записаться ↗</button></div><div className="side-user"><div className="user-avatar">{(user?.first_name ?? (role === 'master' ? 'S' : 'A')).slice(0,1).toUpperCase()}</div><div><b>{role === 'master' ? 'Владелец студии' : user?.first_name ?? 'Гость'}</b><span>{role === 'master' ? 'Мастер' : 'Клиент'}</span></div></div></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><div className="mobile-brand"><span className="brand-symbol">S</span><b>SONLASH <i>Studio</i></b></div><div className="crumb">SONLASH STUDIO <span>/</span> {pageTitle[page].toUpperCase()}</div><div className="top-actions"><span className="open-status"><i/> Онлайн-запись открыта</span><button className="icon-button" onClick={() => go('profile')}>♙</button>{role === 'master' && <button className="mode-switch" onClick={() => setPage('home')}>Режим клиента ↗</button>}</div><button className="mobile-menu" onClick={() => setMobileMenu(!mobileMenu)}>☰</button></header>
-      {mobileMenu && <div className="mobile-nav">{nav.map(n => <button key={n.id} onClick={() => go(n.id)}>{n.icon}　{n.label}</button>)}<button onClick={() => go('portfolio')}>♡　Работы</button><button onClick={() => go('reviews')}>☆　Отзывы</button></div>}
+      <header className="topbar"><div className="mobile-brand"><span className="brand-symbol">S</span><b>SONLASH <i>Studio</i></b></div><div className="crumb">SONLASH STUDIO <span>/</span> {pageTitle[page].toUpperCase()}</div><div className="top-actions"><span className="open-status"><i/> Онлайн-запись открыта</span><button className="icon-button" onClick={() => go('profile')}>♙</button>{isMasterAccount && <button className="mode-switch" onClick={switchMode}>{role === 'master' ? 'Клиентская ↗' : 'Панель мастера ↗'}</button>}</div><button className="mobile-menu" onClick={() => setMobileMenu(!mobileMenu)}>☰</button></header>
+      {mobileMenu && <div className="mobile-nav">{nav.map(n => <button key={n.id} onClick={() => go(n.id)}>{n.icon}　{n.label}</button>)}{role === 'client' && <><button onClick={() => go('portfolio')}>♡　Работы</button><button onClick={() => go('reviews')}>☆　Отзывы</button></>}{isMasterAccount && <button className="mobile-mode-switch" onClick={switchMode}>{role === 'master' ? '♡　Клиентская страница' : '♛　Панель мастера'}</button>}</div>}
       <div className="content page-transition" key={page}>
         {page === 'home' && <><section className="welcome-line"><div><Eyebrow>WELCOME TO YOUR BEAUTY SPACE</Eyebrow><h1>Красота — в деталях<span>.</span></h1><p>Место, где твой взгляд становится особенным.</p></div><div className="date-chip">✧　{new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long'}).format(new Date())}</div></section>
           <section className="hero-banner"><div className="hero-copy"><Eyebrow>THE ART OF LASHES</Eyebrow><h2>Твой взгляд.<br/><em>Твоя история.</em></h2><p>Подчеркнём естественную красоту с заботой о каждой детали.</p><button className="button-dark" onClick={booking}>Выбрать время <span>↗</span></button><div className="hero-foot">ПЕРСОНАЛЬНЫЙ ПОДХОД　·　БЕРЕЖНАЯ РАБОТА</div></div><div className="hero-photo"><div className="photo-caption">01 / SIGNATURE LOOK</div></div><div className="hero-seal">S<span>✧</span></div></section>
@@ -383,7 +385,7 @@ function App() {
       <footer className="footer"><span>© 2026 SONLASH STUDIO</span><span>MADE WITH CARE <i>✧</i></span></footer>
     </main>
     <button className={`ambient-toggle ${musicOn ? 'is-playing' : ''}`} onClick={() => void toggleAmbientMusic()} aria-label={musicOn ? 'Выключить фоновую музыку' : 'Включить фоновую музыку'} title={musicOn ? 'Выключить музыку' : 'Включить спокойную музыку'}><span>{musicOn ? '♫' : '♪'}</span><small>{musicOn ? 'Звук включён' : 'Тихая музыка'}</small></button>
-    <nav className="mobile-tabbar">{nav.map(n=><button key={n.id} className={page===n.id?'active':''} onClick={()=>go(n.id)}><span>{n.icon}</span>{n.label}</button>)}</nav>
+    <nav className="mobile-tabbar">{nav.map(n=><button key={n.id} className={page===n.id?'active':''} onClick={()=>go(n.id)}><span>{n.icon}</span>{n.label}</button>)}{isMasterAccount && <button className="mode-tab" onClick={switchMode}><span>{role === 'master' ? '♡' : '♛'}</span>{role === 'master' ? 'Клиент' : 'Мастер'}</button>}</nav>
   </div>;
 }
 export default App;
