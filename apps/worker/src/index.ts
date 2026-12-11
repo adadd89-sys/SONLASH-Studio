@@ -402,7 +402,7 @@ export default {
         const greeting = item.first_name ? item.first_name+', ' : '';
         const response = await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendMessage',{
           method:'POST',headers:{'content-type':'application/json'},
-          body:JSON.stringify({chat_id:item.telegram_id,text:greeting+'напоминаем о вашей записи в SONLASH Studio завтра/скоро. ✨\\n\\nУслуга: '+item.service_name+'\\nВремя: '+when})
+          body:JSON.stringify({chat_id:item.telegram_id,text:greeting+'напоминаем о вашей записи в SONLASH Studio через 24 часа. ✨\n\nУслуга: '+item.service_name+'\nВремя: '+when})
         });
         if (!response.ok) throw new Error('Telegram API returned '+response.status);
         await env.DB.prepare("UPDATE notifications SET status='sent',sent_at=unixepoch(),error=NULL WHERE id=? AND status='queued'").bind(item.id).run();
