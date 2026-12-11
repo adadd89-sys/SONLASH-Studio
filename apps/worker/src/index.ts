@@ -96,18 +96,18 @@ export default {
       const end = new Date(start.getTime() + service.duration_minutes * 60_000);
       const startsAt = start.toISOString();
       const endsAt = end.toISOString();
-      const conflict = await env.DB.prepare(`
-        SELECT id FROM appointments
-        WHERE status IN ('pending', 'confirmed') AND starts_at < ? AND ends_at > ?
-        LIMIT 1
-      `).bind(endsAt, startsAt).first<{ id: string }>();
-      if (conflict) return json({ error: 'This time is no longer available' }, 409);
       const id = crypto.randomUUID();
-      await env.DB.prepare(`
+      // Keep the overlap check inside the INSERT so two simultaneous requests cannot book the same slot.
+      const inserted = await env.DB.prepare(`
         INSERT INTO appointments
           (id, user_id, service_id, starts_at, ends_at, status, price_minor_snapshot, currency_snapshot, duration_minutes_snapshot, phone_snapshot, comment)
-        VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)
-      `).bind(id, user.id, service.id, startsAt, endsAt, service.price_minor, service.currency, service.duration_minutes, body.phone?.trim() || null, body.comment?.trim() || null).run();
+        SELECT ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?
+        WHERE NOT EXISTS (
+          SELECT 1 FROM appointments
+          WHERE status IN ('pending', 'confirmed') AND starts_at < ? AND ends_at > ?
+        )
+      `).bind(id, user.id, service.id, startsAt, endsAt, service.price_minor, service.currency, service.duration_minutes, body.phone?.trim() || null, body.comment?.trim() || null, endsAt, startsAt).run();
+      if (!inserted.meta.changes) return json({ error: 'This time is no longer available' }, 409);
       return json({ ok: true, appointment: { id, startsAt, endsAt, status: 'pending', serviceName: service.name, priceMinor: service.price_minor, currency: service.currency, durationMinutes: service.duration_minutes } }, 201);
     }
 
