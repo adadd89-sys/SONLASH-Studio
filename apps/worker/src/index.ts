@@ -510,11 +510,42 @@ ${details}
     if (url.pathname === '/telegram/webhook' && request.method === 'POST') {
       const secret = request.headers.get('x-telegram-bot-api-secret-token');
       if (!secret || secret !== env.TELEGRAM_WEBHOOK_SECRET) return json({ error: 'Unauthorized' }, 401);
-      const bot = createBot(env);
-      type TelegramUpdate = Parameters<typeof bot.handleUpdate>[0];
-      const update = await request.json() as TelegramUpdate;
-      await bot.handleUpdate(update);
-      return json({ ok: true });
+      let updateId: number | undefined;
+      try {
+        const bot = createBot(env);
+        type TelegramUpdate = Parameters<typeof bot.handleUpdate>[0];
+        const update = await request.json() as TelegramUpdate;
+        updateId = update.update_id;
+        await bot.handleUpdate(update);
+        return json({ ok: true });
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        const stack = error instanceof Error ? error.stack : '';
+        console.error('SONLASH Telegram webhook failed', { updateId, detail, stack });
+        // Notify both configured studio administrators without exposing bot credentials.
+        const adminIds = [...new Set([...(env.MASTER_TELEGRAM_IDS || '').split(','), env.MASTER_TELEGRAM_ID || '']
+          .map(value => value.trim()).filter(value => /^\\d+$/.test(value)))];
+        const diagnostic = [
+          '⚠️ SONLASH: ошибка обработки сообщения Telegram.',
+          'Update ID: ' + (updateId ?? 'не определён'),
+          'Ошибка: ' + detail.slice(0, 1200),
+          stack ? 'Подробности: ' + stack.split('\\n').slice(0, 5).join('\\n').slice(0, 1200) : ''
+        ].filter(Boolean).join('\\n\\n');
+        await Promise.all(adminIds.map(async chatId => {
+          try {
+            const response = await fetch('https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/sendMessage', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ chat_id: Number(chatId), text: diagnostic })
+            });
+            if (!response.ok) console.error('SONLASH webhook diagnostic notification failed', response.status);
+          } catch (notifyError) {
+            console.error('SONLASH webhook diagnostic notification failed', notifyError);
+          }
+        }));
+        // Acknowledge the update after alerting admins to prevent Telegram retry storms.
+        return json({ ok: true, diagnostic: 'reported' });
+      }
     }
 
     if (url.pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404);
