@@ -46,3 +46,82 @@ body{background:#fff8f8;color:#35282c}
 .button-dark:hover{background:#76515e;transform:translateY(-1px)}
 .button-dark,.outline-button,.button-light,.round-arrow,.mobile-tabbar button{transition:all .22s ease}
 .service-tile:active,.booking-services button:active,.mobile-tabbar button:active{transform:scale(.985)}
+
+/* Reference concept: editorial beauty imagery and warm neutral surfaces */
+:root{--ink:#403431;--muted:#9a8982;--rose:#b9858e;--line:#eaded8;--paper:#fffdfa;--cream:#f4eae3}
+body{background:#f8f3ef;color:var(--ink)}
+.sidebar,.topbar,.mobile-tabbar{background:#fffdfa}
+.sidebar{border-color:#e9ded8}
+.side-nav button.selected{background:#f2e5e2;color:#76564f}
+.brand-symbol{background:#a77d73}
+.hero-banner{background:#eee0d8}
+.hero-copy h2 em{color:#a77d73}
+.hero-photo{background-image:linear-gradient(90deg,#eee0d8 0%,transparent 23%),url('https://images.unsplash.com/photo-1583001809873-a128495da465?auto=format&fit=crop&w=1200&q=90')}
+.date-chip,.support-card,.quote-band,.summary-art{background:#f1e5df}
+.button-dark{background:#76564f}
+.button-dark:hover{background:#5e4540}
+.service-tile,.step-card,.booking-summary,.panel,.profile-card,.profile-options,.review-card,.stat-card,.table-card,.settings-list section{background:#fffdfa;border-color:#e9ded8}
+.service-tile{border-radius:3px 22px 3px 3px}
+.service-tile .tile-art{height:74px;width:100%;margin:8px 0 10px;display:block;color:transparent;font-size:0;background-size:cover;background-position:center;border-radius:3px}
+.service-tile:nth-child(1) .tile-art{background-image:url('https://images.unsplash.com/photo-1583001809873-a128495da465?auto=format&fit=crop&w=520&q=85')}
+.service-tile:nth-child(2) .tile-art{background-image:url('https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=520&q=85')}
+.service-tile:nth-child(3) .tile-art{background-image:url('https://images.unsplash.com/photo-1516975080664-ed2fc6a32937?auto=format&fit=crop&w=520&q=85')}
+.portfolio-image{border-radius:2px 24px 2px 2px;background-size:cover;background-position:center}
+.portfolio-image:after{content:'';background:linear-gradient(180deg,transparent 50%,#30221d55)}
+.portfolio-0 .portfolio-image{background-image:url('https://images.unsplash.com/photo-1583001809873-a128495da465?auto=format&fit=crop&w=900&q=90')}
+.portfolio-1 .portfolio-image{background-image:url('https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=900&q=90')}
+.portfolio-2 .portfolio-image{background-image:url('https://images.unsplash.com/photo-1516975080664-ed2fc6a32937?auto=format&fit=crop&w=900&q=90')}
+.portfolio-3 .portfolio-image{background-image:url('https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?auto=format&fit=crop&w=900&q=90')}
+.portfolio-4 .portfolio-image{background-image:url('https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=900&q=90')}
+.portfolio-5 .portfolio-image{background-image:url('https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?auto=format&fit=crop&w=900&q=90')}
+.service-row{border-color:#eaded8}
+.service-row-no{color:#a77d73}
+.calendar-days button.day-selected,.time-slots button.time-selected,.portfolio-filters button.filter-active,.calendar-toolbar .filter-active{background:#76564f;border-color:#76564f}
+.review-summary{background:#f1e5df}
+.review-author>span,.user-avatar,.client-dot{background:#eee0d8;color:#76564f}
+.stat-card strong{color:#403431}
+.sonlash-splash{background:radial-gradient(ellipse at 50% 42%,#fffdfa 0%,#f4e9e2 52%,#e8d8ce 100%)}
+.splash-mark{border-color:#b99589;color:#76564f}
+.splash-wordmark{color:#403431}
+.splash-wordmark i,.splash-tagline{color:#a77d73}
+.splash-loader{background:#e2cfc5}.splash-loader span{background:#a77d73}
+.ambient-toggle{background:#fffdfaeb;color:#76564f;border-color:#eaded8}
+.ambient-toggle.is-playing{background:#f1e5df;border-color:#c7a69b}
+/* Separate, dark studio-owner dashboard from the light client experience */
+.dashboard-mode{background:#242122;color:#f5ece7}
+.dashboard-mode .main-area{background:#242122}
+.dashboard-mode .topbar{background:#292526;border-color:#403638}
+.dashboard-mode .crumb,.dashboard-mode .open-status{color:#b8a7a0}
+.dashboard-mode .page-heading h1,.dashboard-mode .panel h2,.dashboard-mode .stat-card strong{color:#f5ece7}
+.dashboard-mode .page-heading p{color:#b8a7a0}
+.dashboard-mode .eyebrow{color:#c39b91}
+.dashboard-mode .stat-card,.dashboard-mode .panel{background:#302a2b;border-color:#493d3e;box-shadow:0 12px 32px #0002}
+.dashboard-mode .stat-card span,.dashboard-mode .stat-card small{color:#bca9a2}
+.dashboard-mode .schedule-row{border-color:#493d3e}
+.dashboard-mode .schedule-row strong{color:#f5ece7}
+.dashboard-mode .schedule-row small{color:#bca9a2}
+.dashboard-mode .schedule-row>b{color:#d2aaa0}
+.dashboard-mode .earnings>strong{color:#f1d9d2}
+.dashboard-mode .bar-chart{border-color:#59494a}
+.dashboard-mode .bar-chart i{background:#80645f}
+.dashboard-mode .bar-chart i:nth-child(3n){background:#c28d91}
+.dashboard-mode .chart-months{color:#bca9a2}
+.dashboard-mode .soft-note{background:#3a3031;color:#d4c0b9}
+.dashboard-mode .button-dark{background:#c18d91;color:#2d2425;box-shadow:none}
+.dashboard-mode .button-dark:hover{background:#d4a7a8}
+.dashboard-mode .outline-button{border-color:#725d5c;color:#eedbd5}
+.dashboard-mode .text-link{color:#d6a8a4}
+@media(max-width:760px){
+ .service-tile .tile-art{height:54px;width:42px;margin:0;background-position:center;border-radius:4px}
+ .service-tile:nth-child(1) .tile-art,.service-tile:nth-child(2) .tile-art,.service-tile:nth-child(3) .tile-art{grid-column:1;grid-row:2/4}
+ .service-tile b{grid-column:2;grid-row:2}.service-tile small{grid-column:2;grid-row:3}
+ .dashboard-mode .mobile-tabbar{background:#292526;border-color:#403638}
+ .dashboard-mode .mobile-tabbar button{color:#b8a7a0}
+ .dashboard-mode .mobile-tabbar button.active{color:#e2b9b5}
+}
+@media(prefers-reduced-motion:no-preference){
+ .service-tile,.portfolio-item,.review-card,.appointment-card{transition:transform .28s ease,box-shadow .28s ease}
+ .portfolio-item:hover{transform:translateY(-4px)}
+ .portfolio-item:hover .portfolio-image{box-shadow:0 16px 35px #76564f22}
+ .review-card:hover,.appointment-card:hover{transform:translateY(-2px)}
+}
