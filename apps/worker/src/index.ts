@@ -96,6 +96,31 @@ export default {
       const end = new Date(start.getTime() + service.duration_minutes * 60_000);
       const startsAt = start.toISOString();
       const endsAt = end.toISOString();
+      const formatter = new Intl.DateTimeFormat('en-CA', {
+        timeZone: env.MASTER_TIMEZONE || 'Europe/Moscow',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      });
+      const localParts = Object.fromEntries(formatter.formatToParts(start).map(part => [part.type, part.value]));
+      const endParts = Object.fromEntries(formatter.formatToParts(end).map(part => [part.type, part.value]));
+      const localDate = `${localParts.year}-${localParts.month}-${localParts.day}`;
+      const localStart = `${localParts.hour}:${localParts.minute}`;
+      const localEnd = `${endParts.hour}:${endParts.minute}`;
+      const endDate = `${endParts.year}-${endParts.month}-${endParts.day}`;
+      if (endDate !== localDate) return json({ error: 'The service must fit within one working day' }, 400);
+      const weekday = new Date(localDate + 'T12:00:00Z').getUTCDay();
+      const exception = await env.DB.prepare(
+        'SELECT is_day_off, start_time, end_time FROM schedule_exceptions WHERE exception_date = ?',
+      ).bind(localDate).first<{ is_day_off: number; start_time: string | null; end_time: string | null }>();
+      if (exception?.is_day_off) return json({ error: 'The studio is closed on this date' }, 409);
+      const hours = exception
+        ? { is_working: 1, start_time: exception.start_time, end_time: exception.end_time }
+        : await env.DB.prepare('SELECT is_working, start_time, end_time FROM working_hours WHERE weekday = ?')
+          .bind(weekday).first<{ is_working: number; start_time: string; end_time: string }>();
+      if (!hours || !hours.is_working || !hours.start_time || !hours.end_time ||
+          localStart < hours.start_time || localEnd > hours.end_time) {
+        return json({ error: 'The selected time is outside the studio working hours' }, 409);
+      }
       const id = crypto.randomUUID();
       // Keep the overlap check inside the INSERT so two simultaneous requests cannot book the same slot.
       const inserted = await env.DB.prepare(`
