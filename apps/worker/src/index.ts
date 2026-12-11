@@ -190,6 +190,11 @@ export default {
           localStart < hours.start_time || localEnd > hours.end_time) {
         return json({ error: 'The selected time is outside the studio working hours' }, 409);
       }
+      const openingMinutes = Number(hours.start_time.slice(0, 2)) * 60 + Number(hours.start_time.slice(3, 5));
+      const selectedMinutes = Number(localStart.slice(0, 2)) * 60 + Number(localStart.slice(3, 5));
+      if (start.getUTCSeconds() !== 0 || start.getUTCMilliseconds() !== 0 || (selectedMinutes - openingMinutes) % 30 !== 0) {
+        return json({ error: 'Please choose one of the available 30-minute slots' }, 409);
+      }
       const id = crypto.randomUUID();
       // Keep the overlap check inside the INSERT so two simultaneous requests cannot book the same slot.
       const inserted = await env.DB.prepare(`
