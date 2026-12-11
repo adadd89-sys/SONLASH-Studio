@@ -152,7 +152,7 @@ export default {
       if (!Array.isArray(body?.days) || body.days.length !== 7) return json({ error: 'Exactly seven working-day entries are required' }, 400);
       const seen = new Set<number>();
       for (const day of body.days) {
-        if (!Number.isInteger(day.weekday) || day.weekday < 0 || day.weekday > 6 || seen.has(day.weekday) ||
+        if (!day || !Number.isInteger(day.weekday) || day.weekday < 0 || day.weekday > 6 || seen.has(day.weekday) ||
             typeof day.isWorking !== 'boolean' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(day.startTime) ||
             !/^([01]\d|2[0-3]):[0-5]\d$/.test(day.endTime) || (day.isWorking && day.startTime >= day.endTime)) {
           return json({ error: 'Invalid working-hours entry' }, 400);
@@ -171,7 +171,8 @@ export default {
       if (!user || user.role !== 'master') return json({ error: 'Forbidden' }, 403);
       const from = url.searchParams.get('from') || '';
       const to = url.searchParams.get('to') || '';
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) {
+      const fromDate=new Date(from+'T12:00:00Z'), toDate=new Date(to+'T12:00:00Z');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || !Number.isFinite(fromDate.getTime()) || !Number.isFinite(toDate.getTime()) || fromDate.toISOString().slice(0,10)!==from || toDate.toISOString().slice(0,10)!==to || from > to) {
         return json({ error: 'Valid from and to dates are required' }, 400);
       }
       const start = localDateTimeToUtc(from,'00:00',env.MASTER_TIMEZONE || 'Europe/Moscow');
@@ -200,7 +201,7 @@ export default {
       const body = await request.json().catch(() => null) as { services?: {id:string;name:string;description:string;priceMinor:number;durationMinutes:number;isActive:boolean}[] } | null;
       if (!Array.isArray(body?.services) || body.services.length > 30) return json({error:'Invalid services list'},400);
       for (const service of body.services) {
-        if (!service.id || typeof service.name !== 'string' || !service.name.trim() || service.name.length > 80 ||
+        if (!service || !service.id || typeof service.name !== 'string' || !service.name.trim() || service.name.length > 80 ||
             typeof service.description !== 'string' || service.description.length > 500 ||
             !Number.isInteger(service.priceMinor) || service.priceMinor < 0 || service.priceMinor > 100000000 ||
             !Number.isInteger(service.durationMinutes) || service.durationMinutes < 15 || service.durationMinutes > 600 ||
@@ -410,7 +411,7 @@ export default {
         const greeting = item.first_name ? item.first_name+', ' : '';
         const response = await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendMessage',{
           method:'POST',headers:{'content-type':'application/json'},
-          body:JSON.stringify({chat_id:item.telegram_id,text:greeting+'напоминаем о вашей записи в SONLASH Studio через 24 часа. ✨\n\nУслуга: '+item.service_name+'\nВремя: '+when})
+          body:JSON.stringify({chat_id:item.telegram_id,text:greeting+'напоминаем о вашей записи в SONLASH Studio. ✨\n\nУслуга: '+item.service_name+'\nВремя: '+when})
         });
         if (!response.ok) throw new Error('Telegram API returned '+response.status);
         await env.DB.prepare("UPDATE notifications SET status='sent',sent_at=unixepoch(),error=NULL WHERE id=? AND status='queued'").bind(item.id).run();
