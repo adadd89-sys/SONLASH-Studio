@@ -28,14 +28,26 @@ type AvailabilityDay = { date: string; available: boolean; slots: AvailabilitySl
 type WorkingDay = { weekday:number; startTime:string; endTime:string; isWorking:boolean };
 type ApiReview = {id:string;rating:number;comment:string|null;status?:string;first_name:string|null;service_name:string;created_at:number};
 function moscowDateKey(date = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(date);
-  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-  return values.year + '-' + values.month + '-' + values.day;
+  // Moscow is UTC+3 year-round. Avoid locale-dependent date parsing in iOS WebKit.
+  const value = new Date(date.getTime() + 3 * 60 * 60 * 1000);
+  return value.toISOString().slice(0, 10);
+}
+function parseApiDate(value: unknown): Date | null {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const date = new Date(typeof value === 'number' && value < 100000000000 ? value * 1000 : value);
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+function moscowDateKeyFromApi(value: unknown): string {
+  const date = parseApiDate(value);
+  return date ? moscowDateKey(date) : '';
+}
+function safeDateLabel(value: unknown, options: Intl.DateTimeFormatOptions): string {
+  const date = parseApiDate(value);
+  return date ? new Intl.DateTimeFormat('ru-RU', { ...options, timeZone: 'Europe/Moscow' }).format(date) : '—';
 }
 function shiftDate(date: string, days: number): string {
   const value = new Date(date + 'T12:00:00Z');
+  if (!Number.isFinite(value.getTime())) return moscowDateKey();
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0,10);
 }
@@ -96,8 +108,8 @@ function App() {
   const clientRows = useMemo(() => { const map = new Map<string,{name:string;phone:string;last:string;count:number}>(); for(const item of appointments){const key=item.phone_snapshot||item.first_name||item.id;const old=map.get(key);const date=item.starts_at;if(old){old.count++;if(date>old.last)old.last=date;}else map.set(key,{name:item.first_name||'Клиент',phone:item.phone_snapshot||'—',last:date,count:1});}return Array.from(map.values()).sort((a,b)=>b.last.localeCompare(a.last));},[appointments]);
   const todayKey=moscowDateKey();
   const monthKey=todayKey.slice(0,7);
-  const todayAppointments=appointments.filter(item=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(item.starts_at))===todayKey && ['pending','confirmed'].includes(item.status)).length;
-  const monthRevenue=appointments.filter(item=>item.status==='completed' && new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit'}).format(new Date(item.starts_at))===monthKey).reduce((sum,item)=>sum+item.price_minor_snapshot,0)/100;
+  const todayAppointments=appointments.filter(item=>moscowDateKeyFromApi(item.starts_at)===todayKey && ['pending','confirmed'].includes(item.status)).length;
+  const monthRevenue=appointments.filter(item=>item.status==='completed' && moscowDateKeyFromApi(item.starts_at).startsWith(monthKey)).reduce((sum,item)=>sum+item.price_minor_snapshot,0)/100;
   useEffect(() => {
     const slots = availability[selectedDate]?.slots ?? [];
     if (!slots.some(slot => slot.time === selectedTime)) setSelectedTime(slots[0]?.time ?? '');
