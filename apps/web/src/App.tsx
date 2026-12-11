@@ -6,7 +6,7 @@ type Role = 'client' | 'master';
 type ServiceCard = { id: string; name: string; detail: string; duration: string; price: number; tag: string; active?: boolean };
 const servicePhotos: Record<string,string> = {
   classic: 'https://images.squarespace-cdn.com/content/v1/5c5caf0fd86cc973de4a6696/1591295098749-52EOP7MQGEWIOHB76LTS/LiljaSet.jpg',
-  '2d': 'https://i0.wp.com/projectlashstudio.com/wp-content/uploads/2024/07/Natural.jpg?fit=500%2C500&ssl=1',
+  '2d': 'https://www.tufishop.com.ua/images/thumbnails/500/500/detailed/211/%D0%A0%D0%B5%D1%81%D0%BD%D0%B8%D1%86%D1%8B_2D_10.webp',
   '3d': 'https://xxllashes.com/cdn/shop/products/3DLashesknotfree_2_c04076a1-16c6-4731-bed8-222a393808cb.jpg?v=1712391487&width=900',
   wet: 'https://cdn.shopify.com/s/files/1/0733/3842/1541/files/wet-look-lashes_1c184352-098f-4aee-bd93-2912370bb691.jpg?v=1716740449',
   remove: 'https://bioserva.cl/cdn/shop/files/extensiones_de_pestanas_mini_volumen_soft.jpg?v=1732313383&width=900',
