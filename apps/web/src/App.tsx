@@ -345,7 +345,12 @@ function App() {
       <div className="content page-transition" key={page}>
         {page === 'home' && <><section className="welcome-line"><div><Eyebrow>WELCOME TO YOUR BEAUTY SPACE</Eyebrow><h1>Красота — в деталях<span>.</span></h1><p>Место, где твой взгляд становится особенным.</p></div><div className="date-chip">✧　{new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long'}).format(new Date())}</div></section>
           <section className="hero-banner"><div className="hero-copy"><Eyebrow>THE ART OF LASHES</Eyebrow><h2>Твой взгляд.<br/><em>Твоя история.</em></h2><p>Подчеркнём естественную красоту с заботой о каждой детали.</p><button className="button-dark" onClick={booking}>Выбрать время <span>↗</span></button><div className="hero-foot">ПЕРСОНАЛЬНЫЙ ПОДХОД　·　БЕРЕЖНАЯ РАБОТА</div></div><div className="hero-photo"><div className="photo-caption">01 / SIGNATURE LOOK</div></div><div className="hero-seal">S<span>✧</span></div></section>
-          <section className="feature-strip"><div><span>✧</span><b>Индивидуальный подбор</b><small>Эффект под твои черты</small></div><div><span>♡</span><b>Бережная техника</b><small>Комфорт на каждом этапе</small></div><div><span>◷</span><b>Твоё время</b><small>Удобная онлайн-запись</small></div></section>
+          <section className="quick-actions" aria-label="Быстрые разделы">
+            <button onClick={()=>go('services')}><span>◇</span><b>Наши услуги</b></button>
+            <button onClick={booking}><span>▦</span><b>Запись онлайн</b></button>
+            <button onClick={()=>go('portfolio')}><span>♡</span><b>Портфолио</b></button>
+            <button onClick={()=>go('reviews')}><span>☏</span><b>Отзывы</b></button>
+          </section>
           <section className="section-block"><div className="section-title"><div><Eyebrow>CHOOSE YOUR LOOK</Eyebrow><h2>Услуги студии</h2></div><button className="text-link" onClick={() => go('services')}>Все услуги　↗</button></div><div className="service-grid">{serviceCatalog.slice(0,3).map((s,i)=><button className="service-tile" key={s.id} onClick={()=>{setSelectedService(s.id);booking();}}><span className="tile-no">0{i+1} / {s.tag}</span><span className="tile-art">{i===0?'⌁':i===1?'✳':'✧'}</span><b>{s.name}</b><small>{s.duration}</small><strong>{money(s.price)} <i>↗</i></strong></button>)}</div></section>
           <section className="quote-band"><span>“</span><p>Красивые ресницы — это не про перемены. Это про то, чтобы увидеть себя ещё прекраснее.</p><small>SONLASH STUDIO · CARE WITH LOVE</small></section>
         </>}
