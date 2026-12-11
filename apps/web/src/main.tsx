@@ -8,12 +8,11 @@ tg?.ready();
 tg?.expand();
 
 const syncTelegramViewport = () => {
-  const height = tg?.viewportHeight || tg?.viewportStableHeight || window.innerHeight;
+  const height = tg?.viewportHeight || window.innerHeight;
   document.documentElement.style.setProperty('--tg-viewport-height', height + 'px');
 };
 syncTelegramViewport();
 tg?.onEvent('viewportChanged', syncTelegramViewport);
-tg?.onEvent('viewportStable', syncTelegramViewport);
 window.addEventListener('resize', syncTelegramViewport);
 
 class RootErrorBoundary extends React.Component<React.PropsWithChildren, { error: string | null }> {
