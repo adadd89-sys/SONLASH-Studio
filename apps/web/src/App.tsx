@@ -28,7 +28,11 @@ type AvailabilityDay = { date: string; available: boolean; slots: AvailabilitySl
 type WorkingDay = { weekday:number; startTime:string; endTime:string; isWorking:boolean };
 type ApiReview = {id:string;rating:number;comment:string|null;status?:string;first_name:string|null;service_name:string;created_at:number};
 function moscowDateKey(date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Moscow', year:'numeric', month:'2-digit', day:'2-digit' }).format(date);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return values.year + '-' + values.month + '-' + values.day;
 }
 function shiftDate(date: string, days: number): string {
   const value = new Date(date + 'T12:00:00Z');
