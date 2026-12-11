@@ -18,7 +18,7 @@ const navClient: { id: Page; label: string; icon: string }[] = [
 ];
 const navMaster: { id: Page; label: string; icon: string }[] = [
   { id: 'dashboard', label: 'Обзор', icon: '⌂' }, { id: 'calendar', label: 'Календарь', icon: '▦' },
-  { id: 'clients', label: 'Клиенты', icon: '♧' }, { id: 'services', label: 'Услуги', icon: '✧' },
+  { id: 'clients', label: 'Клиенты', icon: '♧' }, { id: 'services', label: 'Услуги', icon: '✧' }, { id: 'reviews', label: 'Отзывы', icon: '☆' },
   { id: 'settings', label: 'Ещё', icon: '•••' },
 ];
 type ApiService = { id: string; name: string; description: string | null; price_minor: number; currency: string; duration_minutes: number };
@@ -26,6 +26,7 @@ type ApiAppointment = { id: string; starts_at: string; status: string; price_min
 type AvailabilitySlot = { time: string; startsAt: string };
 type AvailabilityDay = { date: string; available: boolean; slots: AvailabilitySlot[] };
 type WorkingDay = { weekday:number; startTime:string; endTime:string; isWorking:boolean };
+type ApiReview = {id:string;rating:number;comment:string|null;status?:string;first_name:string|null;service_name:string;created_at:number};
 function moscowDateKey(date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Moscow', year:'numeric', month:'2-digit', day:'2-digit' }).format(date);
 }
@@ -49,6 +50,11 @@ function App() {
   const [page, setPage] = useState<Page>('home');
   const [serviceCatalog, setServiceCatalog] = useState(services);
   const [appointments, setAppointments] = useState<ApiAppointment[]>([]);
+  const [reviews, setReviews] = useState<ApiReview[]>([]);
+  const [reviewAppointmentId, setReviewAppointmentId] = useState('');
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewMessage, setReviewMessage] = useState('');
   const [calendarAppointments, setCalendarAppointments] = useState<ApiAppointment[]>([]);
   const [apiReady, setApiReady] = useState(false);
   const [apiMessage, setApiMessage] = useState('');
@@ -130,6 +136,19 @@ function App() {
   },[role,initData]);
 
   useEffect(() => {
+    if(!initData)return;
+    let active=true;
+    const loadReviews=async()=>{
+      try{
+        const response=await fetch(role==='master'?'/api/admin/reviews':'/api/reviews',{headers:{'x-telegram-init-data':initData}});
+        if(response.ok){const data=await response.json() as {reviews?:ApiReview[]};if(active)setReviews(data.reviews??[]);}
+      }catch{if(active)setReviewMessage('Не удалось загрузить отзывы.');}
+    };
+    void loadReviews();
+    return ()=>{active=false;};
+  },[role,initData]);
+
+  useEffect(() => {
     if(role!=='master'||!initData)return;
     let active=true;
     const to=shiftDate(weekStart,6);
@@ -199,6 +218,25 @@ function App() {
     } catch(error) { setApiMessage(error instanceof Error ? error.message : 'Ошибка изменения записи.'); }
     finally { setAppointmentBusy(null); }
   };
+  const submitReview=async()=>{
+    if(!initData||!reviewAppointmentId)return;
+    setReviewMessage('');
+    try{
+      const response=await fetch('/api/reviews',{method:'POST',headers:{'content-type':'application/json','x-telegram-init-data':initData},body:JSON.stringify({appointmentId:reviewAppointmentId,rating:reviewRating,comment:reviewComment})});
+      const result=await response.json() as {error?:string};
+      if(!response.ok)throw new Error(result.error||'Не удалось отправить отзыв.');
+      setReviewMessage('Отзыв отправлен на модерацию. Спасибо!');
+      setReviewAppointmentId('');setReviewComment('');
+    }catch(error){setReviewMessage(error instanceof Error?error.message:'Ошибка отправки отзыва.');}
+  };
+  const moderateReview=async(id:string,status:'published'|'rejected')=>{
+    try{
+      const response=await fetch('/api/admin/reviews/'+id+'/moderate',{method:'POST',headers:{'content-type':'application/json','x-telegram-init-data':initData},body:JSON.stringify({status})});
+      const result=await response.json() as {error?:string};
+      if(!response.ok)throw new Error(result.error||'Не удалось изменить отзыв.');
+      setReviews(items=>items.map(item=>item.id===id?{...item,status}:item));
+    }catch(error){setReviewMessage(error instanceof Error?error.message:'Ошибка модерации.');}
+  };
   const saveServices = async () => {
     if(!initData)return;
     setSavingHours(true);setApiMessage('');
@@ -265,7 +303,7 @@ function App() {
           }}>{savingBooking ? 'Сохраняем…' : reschedulingId ? 'Сохранить новое время　↗' : 'Подтвердить запись　↗'}</button><small className="summary-hint">Запись будет подтверждена после отправки заявки мастеру.</small>{bookingDone&&<div className="inline-success">✓ {apiMessage}</div>}{apiMessage&&!bookingDone&&<div className="soft-note">{apiMessage}</div>}</aside></div></>}
         {page === 'appointments' && <><Heading overline="YOUR VISITS" title="Мои записи" note="Все твои встречи со студией в одном месте."/>{apiMessage&&<div className="soft-note">{apiMessage}</div>}{appointments.length ? appointments.map(a=>{const d=new Date(a.starts_at);const status=a.status==='confirmed'?'ПОДТВЕРЖДЕНО':a.status==='completed'?'ЗАВЕРШЕНО':a.status==='cancelled'?'ОТМЕНЕНО':a.status==='no_show'?'НЕ ПРИШЛА':'ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ';const active=['pending','confirmed'].includes(a.status);return <div className="appointment-card upcoming" key={a.id}><div className="appointment-date"><b>{d.toLocaleDateString('ru-RU',{day:'2-digit'})}</b><span>{d.toLocaleDateString('ru-RU',{month:'short'}).toUpperCase()}</span></div><div className="appointment-details"><span className="status-pill">{status}</span><h3>{a.service_name}</h3><p>{d.toLocaleDateString('ru-RU',{weekday:'long'})} · {d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})} · {a.duration_minutes_snapshot} мин</p>{role==='master'&&<small>{a.first_name??'Клиент'} {a.phone_snapshot??''}</small>}</div><strong>{money(Math.round(a.price_minor_snapshot/100))}</strong>{active&&<div className="appointment-actions">{role==='master'&&a.status==='pending'&&<button className="outline-button" disabled={appointmentBusy===a.id} onClick={()=>void appointmentAction(a.id,'confirm')}>Подтвердить</button>}{role==='master'&&a.status==='confirmed'&&<button className="outline-button" disabled={appointmentBusy===a.id} onClick={()=>void appointmentAction(a.id,'complete')}>Завершить</button>}{role==='client'&&<button className="outline-button" onClick={()=>{setReschedulingId(a.id);setSelectedService(serviceCatalog.some(s=>s.id===a.id)?a.id:serviceCatalog.find(s=>s.name===a.service_name)?.id??selectedService);setBookingDone(false);go('booking');}}>Перенести</button>}<button className="text-link" disabled={appointmentBusy===a.id} onClick={()=>void appointmentAction(a.id,'cancel')}>Отменить</button></div>}</div>}) : <div className="soft-note">{apiReady?'Пока нет записей. Выбери удобное время — и оно появится здесь.':apiMessage||'Загружаем записи…'}</div>}</>}
         {page === 'portfolio' && <><Heading overline="OUR WORKS" title="Портфолио" note="Каждая работа — маленькая история о красоте и деталях."/><div className="portfolio-filters"><button className="filter-active">Все работы</button><button>Классика</button><button>Объёмы</button><button>Эффекты</button></div><div className="portfolio-grid">{['Натуральная классика','Мягкий 2D','Выразительный 3D','Мокрый эффект','Лёгкий акцент','Идеальный изгиб'].map((t,i)=><article className={'portfolio-item portfolio-'+i} key={t}><div className="portfolio-image"><span>SONLASH / 0{i+1}</span></div><b>{t}</b><small>{['CLASSIC','2D VOLUME','3D VOLUME','WET LOOK','NATURAL','LASH DESIGN'][i]}</small></article>)}</div></>}
-        {page === 'reviews' && <><Heading overline="KIND WORDS" title="Отзывы клиентов" note="Самое ценное — ваши впечатления и доверие."/><div className="review-summary"><strong>5.0</strong><div><div className="stars">★★★★★</div><p>На основе отзывов клиентов</p></div><button className="button-light">Оставить отзыв ↗</button></div><div className="review-grid">{(showAllReviews?['Очень уютная атмосфера, а результат просто восторг! Ношу с удовольствием.','Наконец нашла своего мастера. Всё аккуратно, комфортно и красиво.','Очень бережная работа, глаза совсем не устали. Обязательно вернусь.','Спасибо за идеальный изгиб и естественный эффект!']:['Очень уютная атмосфера, а результат просто восторг! Ношу с удовольствием.','Наконец нашла своего мастера. Всё аккуратно, комфортно и красиво.','Очень бережная работа, глаза совсем не устали. Обязательно вернусь.']).map((r,i)=><article className="review-card" key={i}><div className="stars">★★★★★</div><p>“{r}”</p><div className="review-author"><span>{['А','М','Е','К'][i]}</span><b>{['Алина','Мария','Екатерина','Ксения'][i]}</b><small>Клиент студии</small></div></article>)}</div><button className="text-link centered" onClick={()=>setShowAllReviews(!showAllReviews)}>{showAllReviews?'Свернуть':'Показать ещё отзывы'}　↗</button></>}
+        {page === 'reviews' && <><Heading overline="KIND WORDS" title={role==='master'?'Модерация отзывов':'Отзывы клиентов'} note={role==='master'?'Публикуй отзывы после проверки.':'Впечатления клиентов о работе студии.'}/>{role==='master'?<div className="review-grid">{reviews.map(review=><article className="review-card" key={review.id}><div className="stars">{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)}</div><p>{review.comment||'Без комментария'}</p><div className="review-author"><span>{(review.first_name||'К')[0]}</span><b>{review.first_name||'Клиент'}</b><small>{review.service_name} · {review.status}</small></div>{review.status==='pending'&&<div className="appointment-actions"><button className="outline-button" onClick={()=>void moderateReview(review.id,'published')}>Опубликовать</button><button className="text-link" onClick={()=>void moderateReview(review.id,'rejected')}>Отклонить</button></div>}</article>)}</div>:<><div className="review-grid">{reviews.map(review=><article className="review-card" key={review.id}><div className="stars">{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)}</div><p>“{review.comment||'Без комментария'}”</p><div className="review-author"><span>{(review.first_name||'К')[0]}</span><b>{review.first_name||'Клиент'}</b><small>{review.service_name}</small></div></article>)}</div><section className="panel review-form"><Eyebrow>SHARE YOUR EXPERIENCE</Eyebrow><h2>Оставить отзыв</h2><label>Завершённая процедура<select value={reviewAppointmentId} onChange={e=>setReviewAppointmentId(e.target.value)}><option value="">Выбери запись</option>{appointments.filter(item=>item.status==='completed').map(item=><option key={item.id} value={item.id}>{item.service_name} · {new Date(item.starts_at).toLocaleDateString('ru-RU')}</option>)}</select></label><label>Оценка<select value={reviewRating} onChange={e=>setReviewRating(Number(e.target.value))}>{[5,4,3,2,1].map(n=><option key={n} value={n}>{n} из 5</option>)}</select></label><label>Комментарий<textarea value={reviewComment} onChange={e=>setReviewComment(e.target.value)} maxLength={1000} placeholder="Расскажи о своих впечатлениях…"/></label><button className="button-dark" disabled={!reviewAppointmentId} onClick={()=>void submitReview()}>Отправить отзыв ↗</button></section></>}{reviewMessage&&<div className="soft-note">{reviewMessage}</div>}</>}
         {page === 'profile' && <><Heading overline="YOUR ACCOUNT" title="Личный кабинет" note="Твои данные и история посещений."/><div className="profile-layout"><div className="profile-card"><div className="profile-avatar">{(user?.first_name??'A').slice(0,1)}</div><h2>{user?.first_name??'Добро пожаловать'}</h2><p>{user?.username?'@'+user.username:'Твой beauty-профиль'}</p><button className="outline-button">Редактировать профиль</button></div><div className="profile-options"><button><span>♧</span><div><b>Личные данные</b><small>Имя, телефон и контакты</small></div><i>↗</i></button><button onClick={()=>go('appointments')}><span>▤</span><div><b>История записей</b><small>Предстоящие и прошлые визиты</small></div><i>↗</i></button><button onClick={()=>go('reviews')}><span>☆</span><div><b>Мои отзывы</b><small>Твои впечатления о студии</small></div><i>↗</i></button><button><span>♡</span><div><b>Уведомления</b><small>Напоминания о записи</small></div><i>↗</i></button></div></div></>}
         {page === 'dashboard' && <><Heading overline="STUDIO OVERVIEW" title="Доброе утро, мастер" note="Вот что происходит в SONLASH сегодня."/><div className="stats-grid"><div className="stat-card"><span>ЗАПИСИ СЕГОДНЯ</span><strong>{todayAppointments}</strong><small>Ожидают или подтверждены</small></div><div className="stat-card"><span>ВЫРУЧКА ЗА МЕСЯЦ</span><strong>{money(monthRevenue)}</strong><small>Только завершённые процедуры</small></div><div className="stat-card"><span>КЛИЕНТЫ</span><strong>{clientRows.length}</strong><small>По последним 100 записям</small></div><div className="stat-card"><span>ОТЗЫВЫ</span><strong>—</strong><small>Подключим после модерации</small></div></div><div className="dashboard-columns"><section className="panel"><div className="section-title"><div><Eyebrow>LIVE BOOKINGS</Eyebrow><h2>Заявки клиентов</h2></div><button className="text-link" onClick={()=>void refreshAppointments()}>Обновить ↻</button></div>{appointments.filter(a=>['pending','confirmed'].includes(a.status)).length ? appointments.filter(a=>['pending','confirmed'].includes(a.status)).map(a=><div className="schedule-row" key={a.id}><b>{new Date(a.starts_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</b><div><strong>{a.first_name??'Клиент'}</strong><small>{a.service_name}</small></div><div className="schedule-actions">{a.status==='pending'?<button className="outline-button" disabled={appointmentBusy===a.id} onClick={()=>void appointmentAction(a.id,'confirm')}>Подтвердить</button>:<><span className="schedule-done">Подтверждено</span><button className="text-link" disabled={appointmentBusy===a.id} onClick={()=>void appointmentAction(a.id,'complete')}>Завершить</button></>}<button className="text-link" disabled={appointmentBusy===a.id} onClick={()=>void appointmentAction(a.id,'cancel')}>Отменить</button></div></div>) : <div className="soft-note">Новых заявок пока нет.</div>}</section><section className="panel earnings"><Eyebrow>MONTHLY REVENUE</Eyebrow><h2>Выручка</h2><strong>48 500 ₽</strong><div className="bar-chart">{[35,52,43,70,56,85,62,74,92,68,80,100].map((h,i)=><i key={i} style={{height:h+'%'}}/>)}</div><div className="chart-months"><span>ЯНВ</span><span>ИЮН</span><span>ДЕК</span></div></section></div></>}
         {page === 'calendar' && <><Heading overline="YOUR SCHEDULE" title="Календарь записей" note="Живое расписание из заявок клиентов."/><div className="calendar-toolbar"><button onClick={()=>setCalendarFocus(shiftDate(calendarFocus,-7))}>‹</button><b>{new Date(weekStart+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'long'})} — {new Date(shiftDate(weekStart,6)+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})}</b><button onClick={()=>setCalendarFocus(shiftDate(calendarFocus,7))}>›</button><div><button className="filter-active" onClick={()=>setCalendarFocus(moscowDateKey())}>Сегодня</button><button onClick={()=>void refreshAppointments()}>Обновить ↻</button></div></div><div className="week-grid">{weekDates.map(date=>{const dayItems=calendarAppointments.filter(item=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(item.starts_at))===date).sort((a,b)=>a.starts_at.localeCompare(b.starts_at));return <div className={date===moscowDateKey()?'week-day today':'week-day'} key={date}><b>{new Date(date+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'short',day:'numeric'})}</b><span>{dayItems.length?dayItems.length+' записей':'Свободно'}</span>{dayItems.map(item=><div className="calendar-event" key={item.id}><strong>{new Date(item.starts_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'})}</strong> {item.first_name||'Клиент'} · {item.service_name}<small>{item.status==='confirmed'?'Подтверждено':item.status==='pending'?'Ожидает':item.status==='cancelled'?'Отменено':item.status}</small></div>)}</div>})}</div>{!calendarAppointments.length&&<div className="soft-note">На этой неделе записей нет.</div>}</>}
