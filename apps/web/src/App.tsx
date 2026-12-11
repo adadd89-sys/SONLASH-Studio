@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-type Page = 'home' | 'services' | 'booking' | 'appointments' | 'portfolio' | 'reviews' | 'profile' | 'dashboard' | 'calendar' | 'clients' | 'settings' | 'notifications';
+type Page = 'home' | 'services' | 'booking' | 'confirmation' | 'statistics' | 'appointments' | 'portfolio' | 'reviews' | 'profile' | 'dashboard' | 'calendar' | 'clients' | 'settings' | 'notifications';
 type Role = 'client' | 'master';
 
 type ServiceCard = { id: string; name: string; detail: string; duration: string; price: number; tag: string; active?: boolean };
@@ -94,13 +94,23 @@ function App() {
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
+  const [serviceFilter,setServiceFilter]=useState('Все');
+  const [serviceSearch,setServiceSearch]=useState(false);
+  const [serviceQuery,setServiceQuery]=useState('');
+  const [statsPeriod,setStatsPeriod]=useState<'Неделя'|'Месяц'|'Год'>('Неделя');
+  const [notificationsEnabled,setNotificationsEnabled]=useState(true);
   const [musicOn, setMusicOn] = useState(false);
   const ambientAudio = useRef<AudioContext | null>(null);
   const musicTimer = useRef<number | null>(null);
   const musicStep = useRef(0);
   useEffect(() => {
-    const timer = window.setTimeout(() => setShowSplash(false), 2400);
-    return () => window.clearTimeout(timer);
+    const tg=window.Telegram?.WebApp;
+    if(!tg)return;
+    tg.ready(); tg.expand();
+    try{tg.setHeaderColor('#FDF6F5');tg.setBackgroundColor('#FDF6F5');}catch{}
+    const sync=()=>document.documentElement.style.setProperty('--tg-viewport-height',(tg.viewportHeight||window.innerHeight)+'px');
+    sync(); tg.onEvent('viewportChanged',sync);
+    return ()=>{try{tg.offEvent('viewportChanged',sync);}catch{}}
   }, []);
   useEffect(() => () => { if (musicTimer.current !== null) window.clearInterval(musicTimer.current); void ambientAudio.current?.close(); }, []);
   const toggleAmbientMusic = async () => {
@@ -328,11 +338,11 @@ function App() {
   };
   const booking = () => { setBookingDone(false); go('booking'); };
   const pageTitle: Record<Page, string> = {
-    home: 'Главная', services: 'Услуги', booking: 'Запись', appointments: 'Мои записи', portfolio: 'Портфолио',
+    home: 'Главная', services: 'Услуги', booking: 'Запись', confirmation:'Запись подтверждена', statistics:'Статистика', appointments: 'Мои записи', portfolio: 'Портфолио',
     reviews: 'Отзывы', profile: 'Профиль', dashboard: 'Обзор студии', calendar: 'Календарь', clients: 'Клиенты', settings: 'Настройки', notifications: 'Уведомления',
   };
   return <div className={`app-shell ${role === "master" ? "master-mode" : "client-mode"} ${page === "dashboard" ? "dashboard-mode" : ""}`}>
-    {showSplash && <div className="sonlash-splash" aria-label="SONLASH Studio — загрузка"><div className="splash-photo approved-photo approved-photo-0"/><div className="splash-glow"/><div className="splash-mark">S</div><div className="splash-wordmark">SONLASH <i>Studio</i></div><div className="splash-tagline">BEAUTY IN EVERY DETAIL</div><div className="splash-loader"><span/></div></div>}
+    {showSplash && <section className="welcome-screen"><div className="welcome-art"><div className="art-eye"><i/><b/></div><span className="art-drape"/></div><div className="welcome-brand"><span className="welcome-monogram">S</span><strong>SONLASH <i>Studio</i></strong><small>Красота в деталях ♡</small></div><button className="welcome-start" onClick={()=>setShowSplash(false)}>Начать <span>→</span></button></section>}
     <aside className="sidebar">
       <button className="brand-lockup" onClick={() => go(role === 'client' ? 'home' : 'dashboard')}><span className="brand-symbol">S</span><span><b>SONLASH</b><i>Studio</i></span></button>
       <div className="sidebar-caption">{role === 'client' ? 'YOUR BEAUTY SPACE' : 'STUDIO MANAGEMENT'}</div>
@@ -366,7 +376,7 @@ function App() {
               const response = await fetch(reschedulingId ? '/api/appointments/' + reschedulingId + '/reschedule' : '/api/appointments', { method:'POST', headers:{'content-type':'application/json','x-telegram-init-data':initData}, body:JSON.stringify(reschedulingId ? {startsAt} : {serviceId:currentService.id,startsAt,phone,comment}) });
               const result = await response.json() as { error?:string };
               if (!response.ok) throw new Error(result.error ?? 'Не удалось создать запись.');
-              setBookingDone(true); setApiMessage(reschedulingId ? 'Время записи изменено.' : 'Заявка отправлена и сохранена. Статус: ожидает подтверждения.');
+              setBookingDone(true); setApiMessage(reschedulingId ? 'Время записи изменено.' : 'Заявка отправлена и сохранена. Статус: ожидает подтверждения.'); go('confirmation');
               setReschedulingId(null);
               const refreshed = await fetch('/api/appointments', { headers:{'x-telegram-init-data':initData} });
               if(refreshed.ok) { const data = await refreshed.json() as {appointments?:ApiAppointment[]}; setAppointments(data.appointments ?? []); }
