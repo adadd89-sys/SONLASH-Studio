@@ -14,7 +14,7 @@ MASTER_TIMEZONE = "Europe/Moscow"
 [[d1_databases]]
 binding = "DB"
 database_name = "sonlash-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "683fc9e3-bc09-4017-a192-c9849b119931"
 
 [[r2_buckets]]
 binding = "MEDIA"
