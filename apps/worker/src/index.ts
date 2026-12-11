@@ -33,12 +33,18 @@ function json(data: unknown, status = 200): Response {
   });
 }
 
+function isMasterTelegramId(id: number | string, env: Env): boolean {
+  const allowed = [env.MASTER_TELEGRAM_ID, ...(env.MASTER_TELEGRAM_IDS || '').split(',')]
+    .map(value => value.trim()).filter(Boolean);
+  return allowed.includes(String(id));
+}
+
 async function authenticate(request: Request, env: Env): Promise<DbUser | null> {
   const initData = request.headers.get('x-telegram-init-data');
   if (!initData) return null;
   const telegramUser = await validateTelegramInitData(initData, env.TELEGRAM_BOT_TOKEN);
   if (!telegramUser) return null;
-  const role = String(telegramUser.id) === env.MASTER_TELEGRAM_ID ? 'master' : 'client';
+  const role = isMasterTelegramId(telegramUser.id, env) ? 'master' : 'client';
   await env.DB.prepare(`
     INSERT INTO users (telegram_id, username, first_name, last_name, role)
     VALUES (?, ?, ?, ?, ?)
@@ -46,6 +52,7 @@ async function authenticate(request: Request, env: Env): Promise<DbUser | null> 
       username = excluded.username,
       first_name = excluded.first_name,
       last_name = excluded.last_name,
+      role = excluded.role,
       updated_at = unixepoch()
   `).bind(telegramUser.id, telegramUser.username ?? null, telegramUser.first_name ?? null, telegramUser.last_name ?? null, role).run();
   return env.DB.prepare('SELECT id, telegram_id, role, first_name, username FROM users WHERE telegram_id = ?')
@@ -124,7 +131,7 @@ export default {
       if (!body?.initData) return json({ error: 'initData is required' }, 400);
       const user = await validateTelegramInitData(body.initData, env.TELEGRAM_BOT_TOKEN);
       if (!user) return json({ error: 'Invalid or expired Telegram initData' }, 401);
-      const role = String(user.id) === env.MASTER_TELEGRAM_ID ? 'master' : 'client';
+      const role = isMasterTelegramId(user.id, env) ? 'master' : 'client';
       await env.DB.prepare(`
         INSERT INTO users (telegram_id, username, first_name, last_name, role)
         VALUES (?, ?, ?, ?, ?)
@@ -132,6 +139,7 @@ export default {
           username = excluded.username,
           first_name = excluded.first_name,
           last_name = excluded.last_name,
+          role = excluded.role,
           updated_at = unixepoch()
       `).bind(user.id, user.username ?? null, user.first_name ?? null, user.last_name ?? null, role).run();
       return json({ ok: true, user: { ...user, role } });
