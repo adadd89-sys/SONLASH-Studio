@@ -24,3 +24,5 @@
 .booking-date-strip button:disabled{opacity:.28}
 .master-mode .topbar .header-back,.master-mode .topbar .header-action{color:#f3dfdc}
 @media(min-width:700px){.booking-date-strip button{height:68px}}
+
+.booking-note{font-size:10px;color:#978687;margin:0 0 12px}.master-empty{padding:18px 4px;color:#bba6a5;font-size:10px;text-align:center}.master-schedule .section-title{margin-bottom:7px}
