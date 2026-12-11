@@ -137,6 +137,73 @@ export default {
       return json({ ok: true, user: { ...user, role } });
     }
 
+    if (url.pathname === '/api/admin/working-hours' && request.method === 'GET') {
+      const user = await authenticate(request, env);
+      if (!user || user.role !== 'master') return json({ error: 'Forbidden' }, 403);
+      const result = await env.DB.prepare('SELECT weekday, start_time, end_time, is_working FROM working_hours ORDER BY weekday')
+        .all<{weekday:number;start_time:string;end_time:string;is_working:number}>();
+      return json({ workingHours: result.results });
+    }
+
+    if (url.pathname === '/api/admin/working-hours' && request.method === 'PUT') {
+      const user = await authenticate(request, env);
+      if (!user || user.role !== 'master') return json({ error: 'Forbidden' }, 403);
+      const body = await request.json().catch(() => null) as { days?: {weekday:number;startTime:string;endTime:string;isWorking:boolean}[] } | null;
+      if (!Array.isArray(body?.days) || body.days.length !== 7) return json({ error: 'Exactly seven working-day entries are required' }, 400);
+      const seen = new Set<number>();
+      for (const day of body.days) {
+        if (!Number.isInteger(day.weekday) || day.weekday < 0 || day.weekday > 6 || seen.has(day.weekday) ||
+            typeof day.isWorking !== 'boolean' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(day.startTime) ||
+            !/^([01]\d|2[0-3]):[0-5]\d$/.test(day.endTime) || (day.isWorking && day.startTime >= day.endTime)) {
+          return json({ error: 'Invalid working-hours entry' }, 400);
+        }
+        seen.add(day.weekday);
+      }
+      await env.DB.batch(body.days.map(day => env.DB.prepare(`
+        INSERT INTO working_hours (weekday,start_time,end_time,is_working) VALUES (?,?,?,?)
+        ON CONFLICT(weekday) DO UPDATE SET start_time=excluded.start_time,end_time=excluded.end_time,is_working=excluded.is_working
+      `).bind(day.weekday,day.startTime,day.endTime,day.isWorking?1:0)));
+      return json({ ok:true });
+    }
+
+    if (url.pathname === '/api/admin/appointments' && request.method === 'GET') {
+      const user = await authenticate(request, env);
+      if (!user || user.role !== 'master') return json({ error: 'Forbidden' }, 403);
+      const from = url.searchParams.get('from') || '';
+      const to = url.searchParams.get('to') || '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) {
+        return json({ error: 'Valid from and to dates are required' }, 400);
+      }
+      const start = localDateTimeToUtc(from,'00:00',env.MASTER_TIMEZONE || 'Europe/Moscow');
+      const end = localDateTimeToUtc(addCalendarDays(to,1),'00:00',env.MASTER_TIMEZONE || 'Europe/Moscow');
+      const status = url.searchParams.get('status');
+      const allowed = ['pending','confirmed','cancelled','completed','no_show'];
+      if (status && !allowed.includes(status)) return json({error:'Invalid status filter'},400);
+      const query = status
+        ? env.DB.prepare(`SELECT a.id,a.starts_at,a.ends_at,a.status,a.price_minor_snapshot,a.duration_minutes_snapshot,a.phone_snapshot,a.comment,s.name AS service_name,u.first_name,u.username FROM appointments a JOIN services s ON s.id=a.service_id JOIN users u ON u.id=a.user_id WHERE a.starts_at >= ? AND a.starts_at < ? AND a.status = ? ORDER BY a.starts_at LIMIT 300`).bind(start,end,status)
+        : env.DB.prepare(`SELECT a.id,a.starts_at,a.ends_at,a.status,a.price_minor_snapshot,a.duration_minutes_snapshot,a.phone_snapshot,a.comment,s.name AS service_name,u.first_name,u.username FROM appointments a JOIN services s ON s.id=a.service_id JOIN users u ON u.id=a.user_id WHERE a.starts_at >= ? AND a.starts_at < ? ORDER BY a.starts_at LIMIT 300`).bind(start,end);
+      const result = await query.all();
+      return json({appointments:result.results});
+    }
+
+    if (url.pathname === '/api/admin/services' && request.method === 'PUT') {
+      const user = await authenticate(request, env);
+      if (!user || user.role !== 'master') return json({ error: 'Forbidden' }, 403);
+      const body = await request.json().catch(() => null) as { services?: {id:string;name:string;description:string;priceMinor:number;durationMinutes:number;isActive:boolean}[] } | null;
+      if (!Array.isArray(body?.services) || body.services.length > 30) return json({error:'Invalid services list'},400);
+      for (const service of body.services) {
+        if (!service.id || typeof service.name !== 'string' || !service.name.trim() || service.name.length > 80 ||
+            typeof service.description !== 'string' || service.description.length > 500 ||
+            !Number.isInteger(service.priceMinor) || service.priceMinor < 0 || service.priceMinor > 100000000 ||
+            !Number.isInteger(service.durationMinutes) || service.durationMinutes < 15 || service.durationMinutes > 600 ||
+            typeof service.isActive !== 'boolean') return json({error:'Invalid service entry'},400);
+      }
+      await env.DB.batch(body.services.map((service,index)=>env.DB.prepare(`
+        UPDATE services SET name=?,description=?,price_minor=?,duration_minutes=?,is_active=?,sort_order=?,updated_at=unixepoch() WHERE id=?
+      `).bind(service.name.trim(),service.description.trim(),service.priceMinor,service.durationMinutes,service.isActive?1:0,index,service.id)));
+      return json({ok:true});
+    }
+
     if (url.pathname === '/api/appointments' && request.method === 'GET') {
       const user = await authenticate(request, env);
       if (!user) return json({ error: 'Unauthorized' }, 401);
@@ -244,7 +311,7 @@ export default {
       }
 
       const body = await request.json().catch(() => null) as { startsAt?: string } | null;
-      if (!body?.startsAt || !/[zZ]|[+-]\\d\\d:\\d\\d$/.test(body.startsAt)) return json({ error: 'startsAt must include a timezone' }, 400);
+      if (!body?.startsAt || !/[zZ]|[+-]\d\d:\d\d$/.test(body.startsAt)) return json({ error: 'startsAt must include a timezone' }, 400);
       if (!['pending','confirmed'].includes(appointment.status)) return json({ error: 'This appointment cannot be rescheduled' }, 409);
       const start = new Date(body.startsAt);
       if (!Number.isFinite(start.getTime()) || start.getTime() < Date.now() + 5 * 60_000) return json({ error: 'Choose a future time' }, 400);
