@@ -1,6 +1,5 @@
 export interface Env {
   DB: D1Database;
-  MEDIA: R2Bucket;
   ASSETS: Fetcher;
   TELEGRAM_BOT_TOKEN: string;
   MASTER_TELEGRAM_ID: string;
