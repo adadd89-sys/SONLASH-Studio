@@ -9,7 +9,9 @@ not_found_handling = "single-page-application"
 
 [vars]
 APP_ENV = "production"
+MASTER_TELEGRAM_IDS = "752535421,1253519634"
 MASTER_TIMEZONE = "Europe/Moscow"
+WEBAPP_URL = "https://sonlash-studio-api.sergey-adadd89.workers.dev/"
 
 [[d1_databases]]
 binding = "DB"
