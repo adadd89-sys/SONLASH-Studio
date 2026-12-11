@@ -60,3 +60,26 @@
   .round-arrow{grid-column:4;grid-row:1/5}
   .tile-art{width:104px;height:104px;aspect-ratio:1/1;grid-column:1;grid-row:2/4;margin:3px 0}
 }
+
+/* Keep service text in its own grid cells, never on top of photos */
+.service-tile{display:flex;flex-direction:column;align-items:stretch}
+.tile-no{display:block;position:static;grid-column:auto;grid-row:auto}
+.tile-art{position:relative;display:block;overflow:hidden}
+.service-tile>b,.service-tile>small,.service-tile>strong{position:static;display:block;grid-column:auto;grid-row:auto}
+@media(max-width:760px){
+  .service-tile{
+    display:grid;
+    grid-template-columns:104px minmax(0,1fr);
+    grid-template-rows:auto auto auto auto;
+    column-gap:14px;
+    row-gap:5px;
+    align-items:center;
+    min-height:0;
+    padding:13px;
+  }
+  .service-tile>.tile-no{grid-column:1/-1;grid-row:1;margin:0 0 5px}
+  .service-tile>.tile-art{grid-column:1;grid-row:2/5;width:104px;height:104px;aspect-ratio:1/1;margin:0}
+  .service-tile>b{grid-column:2;grid-row:2;align-self:end;margin:0}
+  .service-tile>small{grid-column:2;grid-row:3;align-self:start;margin:0}
+  .service-tile>strong{grid-column:2;grid-row:4;align-self:start;margin:5px 0 0}
+}
