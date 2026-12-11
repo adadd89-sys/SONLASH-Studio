@@ -1,22 +1,116 @@
 import type { Env } from './env';
 import { createBot } from './telegram';
 import { validateTelegramInitData } from './telegram-auth';
+
+type AuthUser = { id: number; first_name?: string; last_name?: string; username?: string };
+type DbUser = { id: number; telegram_id: number; role: 'client' | 'master'; first_name: string | null; username: string | null };
+type Service = { id: string; name: string; description: string | null; price_minor: number; currency: string; duration_minutes: number };
+
 function json(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
 }
+
+async function authenticate(request: Request, env: Env): Promise<DbUser | null> {
+  const initData = request.headers.get('x-telegram-init-data');
+  if (!initData) return null;
+  const telegramUser = await validateTelegramInitData(initData, env.TELEGRAM_BOT_TOKEN);
+  if (!telegramUser) return null;
+  const role = String(telegramUser.id) === env.MASTER_TELEGRAM_ID ? 'master' : 'client';
+  await env.DB.prepare(`
+    INSERT INTO users (telegram_id, username, first_name, last_name, role)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(telegram_id) DO UPDATE SET
+      username = excluded.username,
+      first_name = excluded.first_name,
+      last_name = excluded.last_name,
+      updated_at = unixepoch()
+  `).bind(telegramUser.id, telegramUser.username ?? null, telegramUser.first_name ?? null, telegramUser.last_name ?? null, role).run();
+  return env.DB.prepare('SELECT id, telegram_id, role, first_name, username FROM users WHERE telegram_id = ?')
+    .bind(telegramUser.id).first<DbUser>();
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === '/api/health' && request.method === 'GET') return json({ ok: true, service: 'SONLASH Studio API', environment: env.APP_ENV });
+    if (url.pathname === '/api/health' && request.method === 'GET') {
+      return json({ ok: true, service: 'SONLASH Studio API', environment: env.APP_ENV });
+    }
+
+    if (url.pathname === '/api/services' && request.method === 'GET') {
+      const result = await env.DB.prepare(
+        'SELECT id, name, description, price_minor, currency, duration_minutes FROM services WHERE is_active = 1 ORDER BY sort_order, name',
+      ).all<Service>();
+      return json({ services: result.results });
+    }
+
     if (url.pathname === '/api/auth/telegram' && request.method === 'POST') {
       const body = await request.json().catch(() => null) as { initData?: string } | null;
       if (!body?.initData) return json({ error: 'initData is required' }, 400);
       const user = await validateTelegramInitData(body.initData, env.TELEGRAM_BOT_TOKEN);
       if (!user) return json({ error: 'Invalid or expired Telegram initData' }, 401);
       const role = String(user.id) === env.MASTER_TELEGRAM_ID ? 'master' : 'client';
-      await env.DB.prepare(`INSERT INTO users (telegram_id, username, first_name, last_name, role) VALUES (?, ?, ?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username, first_name=excluded.first_name, last_name=excluded.last_name, updated_at=unixepoch()`).bind(user.id, user.username ?? null, user.first_name ?? null, user.last_name ?? null, role).run();
+      await env.DB.prepare(`
+        INSERT INTO users (telegram_id, username, first_name, last_name, role)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(telegram_id) DO UPDATE SET
+          username = excluded.username,
+          first_name = excluded.first_name,
+          last_name = excluded.last_name,
+          updated_at = unixepoch()
+      `).bind(user.id, user.username ?? null, user.first_name ?? null, user.last_name ?? null, role).run();
       return json({ ok: true, user: { ...user, role } });
     }
+
+    if (url.pathname === '/api/appointments' && request.method === 'GET') {
+      const user = await authenticate(request, env);
+      if (!user) return json({ error: 'Unauthorized' }, 401);
+      const query = user.role === 'master'
+        ? env.DB.prepare(`SELECT a.id, a.starts_at, a.ends_at, a.status, a.price_minor_snapshot, a.currency_snapshot, a.duration_minutes_snapshot, a.comment, a.phone_snapshot, s.name AS service_name, u.first_name, u.username FROM appointments a JOIN services s ON s.id = a.service_id JOIN users u ON u.id = a.user_id ORDER BY a.starts_at DESC LIMIT 100`)
+        : env.DB.prepare(`SELECT a.id, a.starts_at, a.ends_at, a.status, a.price_minor_snapshot, a.currency_snapshot, a.duration_minutes_snapshot, a.comment, s.name AS service_name FROM appointments a JOIN services s ON s.id = a.service_id WHERE a.user_id = ? ORDER BY a.starts_at DESC LIMIT 100`).bind(user.id);
+      const result = await query.all();
+      return json({ appointments: result.results });
+    }
+
+    if (url.pathname === '/api/appointments' && request.method === 'POST') {
+      const user = await authenticate(request, env);
+      if (!user) return json({ error: 'Unauthorized' }, 401);
+      if (user.role === 'master') return json({ error: 'Master accounts cannot create client bookings' }, 403);
+      const body = await request.json().catch(() => null) as {
+        serviceId?: string; startsAt?: string; phone?: string; comment?: string;
+      } | null;
+      if (!body?.serviceId || !body.startsAt) return json({ error: 'serviceId and startsAt are required' }, 400);
+      if (typeof body.phone !== 'undefined' && (typeof body.phone !== 'string' || body.phone.length > 40)) return json({ error: 'Invalid phone' }, 400);
+      if (typeof body.comment !== 'undefined' && (typeof body.comment !== 'string' || body.comment.length > 1000)) return json({ error: 'Invalid comment' }, 400);
+      const start = new Date(body.startsAt);
+      if (!Number.isFinite(start.getTime()) || !/[zZ]|[+-]\d\d:\d\d$/.test(body.startsAt)) {
+        return json({ error: 'startsAt must be an ISO date-time with timezone' }, 400);
+      }
+      if (start.getTime() < Date.now() + 5 * 60 * 1000) return json({ error: 'Please choose a future time' }, 400);
+      const service = await env.DB.prepare(
+        'SELECT id, name, description, price_minor, currency, duration_minutes FROM services WHERE id = ? AND is_active = 1',
+      ).bind(body.serviceId).first<Service>();
+      if (!service) return json({ error: 'Service not found' }, 404);
+      const end = new Date(start.getTime() + service.duration_minutes * 60_000);
+      const startsAt = start.toISOString();
+      const endsAt = end.toISOString();
+      const conflict = await env.DB.prepare(`
+        SELECT id FROM appointments
+        WHERE status IN ('pending', 'confirmed') AND starts_at < ? AND ends_at > ?
+        LIMIT 1
+      `).bind(endsAt, startsAt).first<{ id: string }>();
+      if (conflict) return json({ error: 'This time is no longer available' }, 409);
+      const id = crypto.randomUUID();
+      await env.DB.prepare(`
+        INSERT INTO appointments
+          (id, user_id, service_id, starts_at, ends_at, status, price_minor_snapshot, currency_snapshot, duration_minutes_snapshot, phone_snapshot, comment)
+        VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)
+      `).bind(id, user.id, service.id, startsAt, endsAt, service.price_minor, service.currency, service.duration_minutes, body.phone?.trim() || null, body.comment?.trim() || null).run();
+      return json({ ok: true, appointment: { id, startsAt, endsAt, status: 'pending', serviceName: service.name, priceMinor: service.price_minor, currency: service.currency, durationMinutes: service.duration_minutes } }, 201);
+    }
+
     if (url.pathname === '/telegram/webhook' && request.method === 'POST') {
       const secret = request.headers.get('x-telegram-bot-api-secret-token');
       if (!secret || secret !== env.TELEGRAM_WEBHOOK_SECRET) return json({ error: 'Unauthorized' }, 401);
@@ -26,9 +120,11 @@ export default {
       await bot.handleUpdate(update);
       return json({ ok: true });
     }
+
     if (url.pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404);
     return env.ASSETS.fetch(request);
   },
+
   async scheduled(_event: ScheduledEvent, _env: Env, _ctx: ExecutionContext) {
     // Reminder dispatcher will be implemented with idempotent notification jobs.
   },
