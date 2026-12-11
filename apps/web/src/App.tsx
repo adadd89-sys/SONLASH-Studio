@@ -75,6 +75,10 @@ function App() {
   const calendarDates = useMemo(() => Array.from({length:42}, (_,i) => shiftDate(mondayGridStart(calendarMonth), i)), [calendarMonth]);
   const selectedSlot = availability[selectedDate]?.slots.find(slot => slot.time === selectedTime);
   useEffect(() => {
+    const slots = availability[selectedDate]?.slots ?? [];
+    if (!slots.some(slot => slot.time === selectedTime)) setSelectedTime(slots[0]?.time ?? '');
+  }, [selectedDate, availability, selectedTime]);
+  useEffect(() => {
     let active = true;
     const loadAvailability = async () => {
       setAvailabilityLoading(true);
@@ -91,9 +95,6 @@ function App() {
           const first = (data.days ?? []).find(day => day.slots.length > 0);
           return first?.date ?? current;
         });
-        const currentSlots = next[selectedDate]?.slots ?? [];
-        const firstSlot = currentSlots[0] ?? (data.days ?? []).find(day => day.slots.length)?.slots[0];
-        setSelectedTime(firstSlot?.time ?? '');
       } catch (error) {
         if (active) setApiMessage(error instanceof Error ? error.message : 'Ошибка загрузки календаря.');
       } finally {
