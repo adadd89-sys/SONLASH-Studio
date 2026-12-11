@@ -5,3 +5,5 @@
 @media(min-width:761px){.mobile-tabbar{display:none}}
 
 .calendar-month button{width:28px;height:28px;border:1px solid var(--line);border-radius:50%;background:#fffdfa;color:#92776e;font-size:16px;line-height:1;cursor:pointer}.calendar-month b{text-transform:capitalize}.calendar-days button:disabled{cursor:not-allowed}.calendar-days button:not(:disabled):hover{outline:1px solid #b58d82}
+
+.appointment-actions,.schedule-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.appointment-actions{grid-column:2/-1;margin-top:8px}.schedule-actions{margin-left:auto}.schedule-actions .outline-button{padding:8px 12px;font-size:11px}.appointment-actions .outline-button{padding:8px 12px;font-size:11px}.appointment-actions .text-link,.schedule-actions .text-link{font-size:11px}.appointment-actions button:disabled,.schedule-actions button:disabled{opacity:.55;cursor:wait}
