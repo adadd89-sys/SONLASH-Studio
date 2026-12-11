@@ -5,11 +5,11 @@ type Role = 'client' | 'master';
 
 type ServiceCard = { id: string; name: string; detail: string; duration: string; price: number; tag: string; active?: boolean };
 const servicePhotos: Record<string,string> = {
-  classic: 'https://images.unsplash.com/photo-1583001809873-a128495da465?auto=format&fit=crop&w=900&q=85',
-  '2d': 'https://images.unsplash.com/photo-1516975080664-ed2fc6a32937?auto=format&fit=crop&w=900&q=85',
-  '3d': 'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=900&q=85',
-  wet: 'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?auto=format&fit=crop&w=900&q=85',
-  remove: 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=900&q=85',
+  classic: 'https://images.squarespace-cdn.com/content/v1/5c5caf0fd86cc973de4a6696/1591295098749-52EOP7MQGEWIOHB76LTS/LiljaSet.jpg',
+  '2d': 'https://i0.wp.com/projectlashstudio.com/wp-content/uploads/2024/07/Natural.jpg?fit=500%2C500&ssl=1',
+  '3d': 'https://xxllashes.com/cdn/shop/products/3DLashesknotfree_2_c04076a1-16c6-4731-bed8-222a393808cb.jpg?v=1712391487&width=900',
+  wet: 'https://cdn.shopify.com/s/files/1/0733/3842/1541/files/wet-look-lashes_1c184352-098f-4aee-bd93-2912370bb691.jpg?v=1716740449',
+  remove: 'https://bioserva.cl/cdn/shop/files/extensiones_de_pestanas_mini_volumen_soft.jpg?v=1732313383&width=900',
 };
 const services: ServiceCard[] = [
   { id: 'classic', name: 'Классика', detail: 'Естественный выразительный взгляд', duration: '1 ч 30 мин', price: 2500, tag: 'NATURAL' },
