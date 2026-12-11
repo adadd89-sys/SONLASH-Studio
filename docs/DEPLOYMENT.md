@@ -1,12 +1,39 @@
 # Cloudflare deployment checklist
 
+## Current architecture
+
+- Cloudflare Worker serves the API and the built React Mini App.
+- Cloudflare D1 stores users, services, appointments, reviews and settings.
+- Photo uploads are intentionally postponed. R2 is not required for the current release; the later media plan is to store Telegram file references through a private Telegram channel.
+
+## One-time setup
+
 1. Create a D1 database named `sonlash-db`.
-2. Replace `REPLACE_WITH_D1_DATABASE_ID` in `apps/worker/wrangler.toml`.
-3. Create an R2 bucket named `sonlash-media`.
-4. Set Worker secrets: `TELEGRAM_BOT_TOKEN`, `MASTER_TELEGRAM_ID`, `WEBAPP_URL`, `TELEGRAM_WEBHOOK_SECRET`.
-5. Build the frontend: `npm run build -w @sonlash/web`.
-6. Apply schema: `npm run db:migrate:remote`.
-7. Deploy: `npm run deploy -w @sonlash/worker`.
-8. Set Telegram webhook using `setWebhook` with the Worker URL and `secret_token`.
+2. Confirm its database ID is configured in `apps/worker/wrangler.toml`.
+3. Configure Worker secrets (never commit these values):
+   - `TELEGRAM_BOT_TOKEN`
+   - `MASTER_TELEGRAM_ID`
+   - `WEBAPP_URL`
+   - `TELEGRAM_WEBHOOK_SECRET`
+4. Apply the database schema with `npm run db:migrate:remote`.
+5. Build and deploy with `npm run build` and `npm run deploy -w @sonlash/worker`.
+6. Set the Telegram bot webhook to the deployed Worker URL plus `/telegram/webhook`, with the same `secret_token` as `TELEGRAM_WEBHOOK_SECRET`.
+7. Configure the bot's Mini App URL to the deployed Worker URL.
+
+## Local development
+
+1. Install Node.js 20+ and npm.
+2. Run `npm install`.
+3. Copy `apps/worker/.dev.vars.example` to `apps/worker/.dev.vars` and fill local values.
+4. Run `npm run db:migrate:local`.
+5. Run `npm run dev` for the frontend and `npm run dev:worker` for the Worker.
+
+## Current implementation notes
+
+- Telegram `initData` is validated on the server before private appointment data is returned or a booking is created.
+- The API enforces the configured working hours and date exceptions when creating an appointment.
+- The booking UI uses the API for services, appointment creation and the client's appointment list.
+- Calendar availability slots, appointment cancellation/rescheduling, reminder delivery, review moderation and portfolio management still need implementation.
+- Photo upload/storage is not active yet; do not create an R2 bucket or add billing for this stage.
 
 Never place bot tokens or Telegram secrets in frontend variables (`VITE_*`).
