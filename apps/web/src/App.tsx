@@ -386,7 +386,7 @@ function App() {
       <footer className="footer"><span>© 2026 SONLASH STUDIO</span><span>MADE WITH CARE <i>✧</i></span></footer>
     </main>
     <button className={`ambient-toggle ${musicOn ? 'is-playing' : ''}`} onClick={() => void toggleAmbientMusic()} aria-label={musicOn ? 'Выключить фоновую музыку' : 'Включить фоновую музыку'} title={musicOn ? 'Выключить музыку' : 'Включить спокойную музыку'}><span>{musicOn ? '♫' : '♪'}</span><small>{musicOn ? 'Звук включён' : 'Тихая музыка'}</small></button>
-    <nav className="mobile-tabbar">{nav.map(n=><button key={n.id} className={page===n.id?'active':''} onClick={()=>go(n.id)}><span>{n.icon}</span>{n.label}</button>)}{isMasterAccount && <button className="mode-tab" onClick={switchMode}><span>{role === 'master' ? '♡' : '♛'}</span>{role === 'master' ? 'Клиент' : 'Мастер'}</button>}</nav>
+    <nav className="mobile-tabbar">{(role==='client' ? [{id:'home' as Page,label:'Главная',icon:'⌂'},{id:'booking' as Page,label:'Запись',icon:'▦'},{id:'portfolio' as Page,label:'Портфолио',icon:'♡'},{id:'profile' as Page,label:'Профиль',icon:'♙'}] : [{id:'dashboard' as Page,label:'Обзор',icon:'⌂'},{id:'calendar' as Page,label:'Календарь',icon:'▦'},{id:'clients' as Page,label:'Клиенты',icon:'♧'},{id:'settings' as Page,label:'Ещё',icon:'•••'}]).map(n=><button key={n.id} className={page===n.id?'active':''} onClick={()=>go(n.id)}><span>{n.icon}</span>{n.label}</button>)}{isMasterAccount && <button className="mode-tab" onClick={switchMode}><span>{role === 'master' ? '♡' : '♛'}</span>{role === 'master' ? 'Клиент' : 'Мастер'}</button>}</nav>
   </div>;
 }
 export default App;
