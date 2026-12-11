@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 type Page = 'home' | 'services' | 'booking' | 'appointments' | 'portfolio' | 'reviews' | 'profile' | 'dashboard' | 'calendar' | 'clients' | 'settings';
 type Role = 'client' | 'master';
@@ -92,6 +92,41 @@ function App() {
   const [bookingDone, setBookingDone] = useState(false);
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
+  const [musicOn, setMusicOn] = useState(false);
+  const ambientAudio = useRef<AudioContext | null>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowSplash(false), 2400);
+    return () => window.clearTimeout(timer);
+  }, []);
+  useEffect(() => () => { void ambientAudio.current?.close(); }, []);
+  const toggleAmbientMusic = async () => {
+    if (ambientAudio.current) {
+      await ambientAudio.current.close();
+      ambientAudio.current = null;
+      setMusicOn(false);
+      return;
+    }
+    try {
+      const context = new window.AudioContext();
+      await context.resume();
+      const master = context.createGain();
+      master.gain.value = 0.035;
+      master.connect(context.destination);
+      [174.61, 220, 261.63, 329.63].forEach((frequency, index) => {
+        const oscillator = context.createOscillator();
+        const voice = context.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.value = frequency;
+        voice.gain.value = index === 0 ? 0.42 : 0.19;
+        oscillator.connect(voice);
+        voice.connect(master);
+        oscillator.start();
+      });
+      ambientAudio.current = context;
+      setMusicOn(true);
+    } catch { setMusicOn(false); }
+  };
   const user = useMemo(() => {
     try {
       const raw = window.Telegram?.WebApp.initData;
@@ -282,6 +317,7 @@ function App() {
     reviews: 'Отзывы', profile: 'Профиль', dashboard: 'Обзор студии', calendar: 'Календарь', clients: 'Клиенты', settings: 'Настройки',
   };
   return <div className="app-shell">
+    {showSplash && <div className="sonlash-splash" aria-label="SONLASH Studio — загрузка"><div className="splash-glow"/><div className="splash-mark">S</div><div className="splash-wordmark">SONLASH <i>Studio</i></div><div className="splash-tagline">BEAUTY IN EVERY DETAIL</div><div className="splash-loader"><span/></div></div>}
     <aside className="sidebar">
       <button className="brand-lockup" onClick={() => go(role === 'client' ? 'home' : 'dashboard')}><span className="brand-symbol">S</span><span><b>SONLASH</b><i>Studio</i></span></button>
       <div className="sidebar-caption">{role === 'client' ? 'YOUR BEAUTY SPACE' : 'STUDIO MANAGEMENT'}</div>
@@ -293,7 +329,7 @@ function App() {
     <main className="main-area">
       <header className="topbar"><div className="mobile-brand"><span className="brand-symbol">S</span><b>SONLASH <i>Studio</i></b></div><div className="crumb">SONLASH STUDIO <span>/</span> {pageTitle[page].toUpperCase()}</div><div className="top-actions"><span className="open-status"><i/> Онлайн-запись открыта</span><button className="icon-button" onClick={() => go('profile')}>♙</button>{role === 'master' && <button className="mode-switch" onClick={() => setPage('home')}>Режим клиента ↗</button>}</div><button className="mobile-menu" onClick={() => setMobileMenu(!mobileMenu)}>☰</button></header>
       {mobileMenu && <div className="mobile-nav">{nav.map(n => <button key={n.id} onClick={() => go(n.id)}>{n.icon}　{n.label}</button>)}<button onClick={() => go('portfolio')}>♡　Работы</button><button onClick={() => go('reviews')}>☆　Отзывы</button></div>}
-      <div className="content">
+      <div className="content page-transition" key={page}>
         {page === 'home' && <><section className="welcome-line"><div><Eyebrow>WELCOME TO YOUR BEAUTY SPACE</Eyebrow><h1>Красота — в деталях<span>.</span></h1><p>Место, где твой взгляд становится особенным.</p></div><div className="date-chip">✧　{new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long'}).format(new Date())}</div></section>
           <section className="hero-banner"><div className="hero-copy"><Eyebrow>THE ART OF LASHES</Eyebrow><h2>Твой взгляд.<br/><em>Твоя история.</em></h2><p>Подчеркнём естественную красоту с заботой о каждой детали.</p><button className="button-dark" onClick={booking}>Выбрать время <span>↗</span></button><div className="hero-foot">ПЕРСОНАЛЬНЫЙ ПОДХОД　·　БЕРЕЖНАЯ РАБОТА</div></div><div className="hero-photo"><div className="photo-caption">01 / SIGNATURE LOOK</div></div><div className="hero-seal">S<span>✧</span></div></section>
           <section className="feature-strip"><div><span>✧</span><b>Индивидуальный подбор</b><small>Эффект под твои черты</small></div><div><span>♡</span><b>Бережная техника</b><small>Комфорт на каждом этапе</small></div><div><span>◷</span><b>Твоё время</b><small>Удобная онлайн-запись</small></div></section>
@@ -328,6 +364,7 @@ function App() {
       </div>
       <footer className="footer"><span>© 2026 SONLASH STUDIO</span><span>MADE WITH CARE <i>✧</i></span></footer>
     </main>
+    <button className={`ambient-toggle ${musicOn ? 'is-playing' : ''}`} onClick={() => void toggleAmbientMusic()} aria-label={musicOn ? 'Выключить фоновую музыку' : 'Включить фоновую музыку'} title={musicOn ? 'Выключить музыку' : 'Включить спокойную музыку'}><span>{musicOn ? '♫' : '♪'}</span><small>{musicOn ? 'Звук включён' : 'Тихая музыка'}</small></button>
     <nav className="mobile-tabbar">{nav.map(n=><button key={n.id} className={page===n.id?'active':''} onClick={()=>go(n.id)}><span>{n.icon}</span>{n.label}</button>)}</nav>
   </div>;
 }
