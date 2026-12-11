@@ -12,7 +12,7 @@
 2. Confirm its database ID is configured in `apps/worker/wrangler.toml`.
 3. Configure Worker secrets (never commit these values):
    - `TELEGRAM_BOT_TOKEN`
-   - `MASTER_TELEGRAM_ID`
+   - `MASTER_TELEGRAM_IDS` (comma-separated numeric Telegram IDs for both administrators; keep `MASTER_TELEGRAM_ID` as an optional first-admin compatibility setting)
    - `WEBAPP_URL`
    - `TELEGRAM_WEBHOOK_SECRET`
 4. Apply the database schema with `npm run db:migrate:remote`.
@@ -23,7 +23,7 @@
 ## Before first production launch
 
 - The D1 schema must be applied to the remote `sonlash-db` database before the API can serve bookings.
-- Configure the four Worker secrets listed above. `MASTER_TELEGRAM_ID` must be the owner's numeric Telegram ID.
+- Configure the four Worker secrets listed above. `MASTER_TELEGRAM_IDS` must contain the numeric Telegram IDs of both administrators, separated by commas. The legacy `MASTER_TELEGRAM_ID` is still accepted.
 - The Worker cron is already configured for every five minutes; it is used for appointment reminders.
 - No Cloudflare R2 bucket or payment card is needed for the current release.
 
