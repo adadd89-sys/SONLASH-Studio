@@ -186,6 +186,14 @@ export default {
       return json({appointments:result.results});
     }
 
+    if (url.pathname === '/api/admin/services' && request.method === 'GET') {
+      const user = await authenticate(request, env);
+      if (!user || user.role !== 'master') return json({error:'Forbidden'},403);
+      const result = await env.DB.prepare('SELECT id,name,description,price_minor,currency,duration_minutes,is_active FROM services ORDER BY sort_order,name')
+        .all<{id:string;name:string;description:string|null;price_minor:number;currency:string;duration_minutes:number;is_active:number}>();
+      return json({services:result.results});
+    }
+
     if (url.pathname === '/api/admin/services' && request.method === 'PUT') {
       const user = await authenticate(request, env);
       if (!user || user.role !== 'master') return json({ error: 'Forbidden' }, 403);
