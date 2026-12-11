@@ -214,6 +214,74 @@ export default {
       return json({ ok: true, appointment: { id, startsAt, endsAt, status: 'pending', serviceName: service.name, priceMinor: service.price_minor, currency: service.currency, durationMinutes: service.duration_minutes } }, 201);
     }
 
+    const appointmentAction = url.pathname.match(/^\/api\/appointments\/([a-f0-9-]+)\/(confirm|cancel|reschedule)$/i);
+    if (appointmentAction && request.method === 'POST') {
+      const user = await authenticate(request, env);
+      if (!user) return json({ error: 'Unauthorized' }, 401);
+      const [, appointmentId, action] = appointmentAction;
+      const appointment = await env.DB.prepare(
+        'SELECT id, user_id, service_id, starts_at, ends_at, status FROM appointments WHERE id = ?',
+      ).bind(appointmentId).first<{id:string;user_id:number;service_id:string;starts_at:string;ends_at:string;status:string}>();
+      if (!appointment) return json({ error: 'Appointment not found' }, 404);
+      const isMaster = user.role === 'master';
+      if (!isMaster && appointment.user_id !== user.id) return json({ error: 'Forbidden' }, 403);
+
+      if (action === 'confirm') {
+        if (!isMaster) return json({ error: 'Only the master can confirm appointments' }, 403);
+        if (appointment.status !== 'pending') return json({ error: 'Only pending appointments can be confirmed' }, 409);
+        const result = await env.DB.prepare("UPDATE appointments SET status = 'confirmed', updated_at = unixepoch() WHERE id = ? AND status = 'pending'")
+          .bind(appointmentId).run();
+        if (!result.meta.changes) return json({ error: 'Appointment status has changed' }, 409);
+        return json({ ok: true, status: 'confirmed' });
+      }
+
+      if (action === 'cancel') {
+        if (!['pending','confirmed'].includes(appointment.status)) return json({ error: 'This appointment cannot be cancelled' }, 409);
+        const result = await env.DB.prepare("UPDATE appointments SET status = 'cancelled', updated_at = unixepoch() WHERE id = ? AND status IN ('pending','confirmed')")
+          .bind(appointmentId).run();
+        if (!result.meta.changes) return json({ error: 'Appointment status has changed' }, 409);
+        return json({ ok: true, status: 'cancelled' });
+      }
+
+      const body = await request.json().catch(() => null) as { startsAt?: string } | null;
+      if (!body?.startsAt || !/[zZ]|[+-]\\d\\d:\\d\\d$/.test(body.startsAt)) return json({ error: 'startsAt must include a timezone' }, 400);
+      if (!['pending','confirmed'].includes(appointment.status)) return json({ error: 'This appointment cannot be rescheduled' }, 409);
+      const start = new Date(body.startsAt);
+      if (!Number.isFinite(start.getTime()) || start.getTime() < Date.now() + 5 * 60_000) return json({ error: 'Choose a future time' }, 400);
+      const service = await env.DB.prepare('SELECT duration_minutes FROM services WHERE id = ?').bind(appointment.service_id).first<{duration_minutes:number}>();
+      if (!service) return json({ error: 'Service not found' }, 404);
+      const end = new Date(start.getTime() + service.duration_minutes * 60_000);
+      const timezone = env.MASTER_TIMEZONE || 'Europe/Moscow';
+      const formatter = new Intl.DateTimeFormat('en-GB', {timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+      const parts = Object.fromEntries(formatter.formatToParts(start).map(part=>[part.type,part.value]));
+      const endParts = Object.fromEntries(formatter.formatToParts(end).map(part=>[part.type,part.value]));
+      const date = `${parts.year}-${parts.month}-${parts.day}`;
+      const endDate = `${endParts.year}-${endParts.month}-${endParts.day}`;
+      const startTime = `${parts.hour}:${parts.minute}`;
+      const endTime = `${endParts.hour}:${endParts.minute}`;
+      if (date !== endDate || start.getUTCSeconds() || start.getUTCMilliseconds()) return json({error:'Invalid appointment time'},400);
+      const exception = await env.DB.prepare('SELECT is_day_off,start_time,end_time FROM schedule_exceptions WHERE exception_date = ?').bind(date)
+        .first<{is_day_off:number;start_time:string|null;end_time:string|null}>();
+      if (exception?.is_day_off) return json({error:'Studio is closed on this date'},409);
+      const weekday = new Date(date+'T12:00:00Z').getUTCDay();
+      const hours = exception
+        ? {is_working:1,start_time:exception.start_time,end_time:exception.end_time}
+        : await env.DB.prepare('SELECT is_working,start_time,end_time FROM working_hours WHERE weekday = ?').bind(weekday)
+          .first<{is_working:number;start_time:string;end_time:string}>();
+      if (!hours?.is_working || !hours.start_time || !hours.end_time || startTime < hours.start_time || endTime > hours.end_time) return json({error:'Outside working hours'},409);
+      const openMinute = Number(hours.start_time.slice(0,2))*60+Number(hours.start_time.slice(3,5));
+      const slotMinute = Number(startTime.slice(0,2))*60+Number(startTime.slice(3,5));
+      if ((slotMinute-openMinute)%30 !== 0) return json({error:'Choose a 30-minute slot'},409);
+      const startsAt = start.toISOString(), endsAt = end.toISOString();
+      const update = await env.DB.prepare(`
+        UPDATE appointments SET starts_at = ?, ends_at = ?, updated_at = unixepoch()
+        WHERE id = ? AND status IN ('pending','confirmed')
+          AND NOT EXISTS (SELECT 1 FROM appointments other WHERE other.id != ? AND other.status IN ('pending','confirmed') AND other.starts_at < ? AND other.ends_at > ?)
+      `).bind(startsAt,endsAt,appointmentId,appointmentId,endsAt,startsAt).run();
+      if (!update.meta.changes) return json({error:'Selected time is no longer available'},409);
+      return json({ok:true,startsAt,endsAt,status:appointment.status});
+    }
+
     if (url.pathname === '/telegram/webhook' && request.method === 'POST') {
       const secret = request.headers.get('x-telegram-bot-api-secret-token');
       if (!secret || secret !== env.TELEGRAM_WEBHOOK_SECRET) return json({ error: 'Unauthorized' }, 401);
