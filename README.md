@@ -12,9 +12,9 @@ Telegram Mini App for a private lash artist.
 
 ## Current status
 
-The branded client and master interfaces are implemented. The Worker provides Telegram `initData` authentication, service listing, appointment listing and appointment creation with overlap and working-hours validation. The booking screen is connected to these endpoints.
+The branded client and master interfaces are implemented. The Worker provides Telegram `initData` authentication, live service and availability APIs, booking creation with overlap and working-hours validation, appointment confirmation/cancellation/rescheduling/completion, master schedule and service management, and queued Telegram reminders. The master dashboard, weekly calendar, client list and settings are connected to D1-backed APIs.
 
-The remaining production work includes deployment and D1 migration, live availability slots, appointment cancellation/rescheduling, reminders, review moderation, portfolio management and master-side data screens. Photo uploads are intentionally postponed.
+Production activation still requires applying the D1 schema, configuring Telegram Worker secrets, setting the bot webhook and deploying the Worker. Review moderation, portfolio management and media uploads remain future work. Photo uploads are intentionally postponed; R2 is not required.
 
 ## Local setup
 
