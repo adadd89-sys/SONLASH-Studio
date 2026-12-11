@@ -307,6 +307,12 @@ export default {
         const result = await env.DB.prepare("UPDATE appointments SET status = 'confirmed', updated_at = unixepoch() WHERE id = ? AND status = 'pending'")
           .bind(appointmentId).run();
         if (!result.meta.changes) return json({ error: 'Appointment status has changed' }, 409);
+        const reminder = await env.DB.prepare('SELECT user_id, starts_at FROM appointments WHERE id = ?').bind(appointmentId).first<{user_id:number;starts_at:string}>();
+        if (reminder) {
+          const scheduledAt = Math.max(Math.floor(Date.now()/1000), Math.floor(new Date(reminder.starts_at).getTime()/1000)-86400);
+          await env.DB.prepare(`INSERT OR IGNORE INTO notifications (id,user_id,appointment_id,kind,scheduled_at,status,idempotency_key) VALUES (?,?,?,'appointment_reminder',?,'queued',?)`)
+            .bind(crypto.randomUUID(),reminder.user_id,appointmentId,scheduledAt,'appointment-reminder:'+appointmentId).run();
+        }
         return json({ ok: true, status: 'confirmed' });
       }
 
@@ -315,6 +321,7 @@ export default {
         const result = await env.DB.prepare("UPDATE appointments SET status = 'cancelled', updated_at = unixepoch() WHERE id = ? AND status IN ('pending','confirmed')")
           .bind(appointmentId).run();
         if (!result.meta.changes) return json({ error: 'Appointment status has changed' }, 409);
+        await env.DB.prepare("UPDATE notifications SET status='skipped' WHERE appointment_id=? AND kind='appointment_reminder' AND status='queued'").bind(appointmentId).run();
         return json({ ok: true, status: 'cancelled' });
       }
 
@@ -354,6 +361,13 @@ export default {
           AND NOT EXISTS (SELECT 1 FROM appointments other WHERE other.id != ? AND other.status IN ('pending','confirmed') AND other.starts_at < ? AND other.ends_at > ?)
       `).bind(startsAt,endsAt,appointmentId,appointmentId,endsAt,startsAt).run();
       if (!update.meta.changes) return json({error:'Selected time is no longer available'},409);
+      if (appointment.status === 'confirmed') {
+        const scheduledAt=Math.max(Math.floor(Date.now()/1000),Math.floor(start.getTime()/1000)-86400);
+        await env.DB.prepare("UPDATE notifications SET scheduled_at=?,status='queued',sent_at=NULL,error=NULL WHERE appointment_id=? AND kind='appointment_reminder' AND status IN ('queued','sent')")
+          .bind(scheduledAt,appointmentId).run();
+        await env.DB.prepare(`INSERT OR IGNORE INTO notifications (id,user_id,appointment_id,kind,scheduled_at,status,idempotency_key) SELECT ?,user_id,id,'appointment_reminder',?,'queued',? FROM appointments WHERE id=?`)
+          .bind(crypto.randomUUID(),scheduledAt,'appointment-reminder:'+appointmentId,appointmentId).run();
+      }
       return json({ok:true,startsAt,endsAt,status:appointment.status});
     }
 
@@ -371,7 +385,31 @@ export default {
     return env.ASSETS.fetch(request);
   },
 
-  async scheduled(_event: ScheduledEvent, _env: Env, _ctx: ExecutionContext) {
-    // Reminder dispatcher will be implemented with idempotent notification jobs.
+  async scheduled(_event: ScheduledEvent, env: Env, _ctx: ExecutionContext) {
+    const due = await env.DB.prepare(`
+      SELECT n.id,n.appointment_id,u.telegram_id,u.first_name,a.starts_at,s.name AS service_name
+      FROM notifications n
+      JOIN users u ON u.id=n.user_id
+      JOIN appointments a ON a.id=n.appointment_id
+      JOIN services s ON s.id=a.service_id
+      WHERE n.status='queued' AND n.scheduled_at<=unixepoch()
+        AND n.kind='appointment_reminder' AND a.status='confirmed'
+      ORDER BY n.scheduled_at LIMIT 50
+    `).all<{id:string;appointment_id:string;telegram_id:number;first_name:string|null;starts_at:string;service_name:string}>();
+    for (const item of due.results) {
+      try {
+        const when = new Intl.DateTimeFormat('ru-RU',{timeZone:env.MASTER_TIMEZONE||'Europe/Moscow',weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(item.starts_at));
+        const greeting = item.first_name ? item.first_name+', ' : '';
+        const response = await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendMessage',{
+          method:'POST',headers:{'content-type':'application/json'},
+          body:JSON.stringify({chat_id:item.telegram_id,text:greeting+'напоминаем о вашей записи в SONLASH Studio завтра/скоро. ✨\\n\\nУслуга: '+item.service_name+'\\nВремя: '+when})
+        });
+        if (!response.ok) throw new Error('Telegram API returned '+response.status);
+        await env.DB.prepare("UPDATE notifications SET status='sent',sent_at=unixepoch(),error=NULL WHERE id=? AND status='queued'").bind(item.id).run();
+      } catch(error) {
+        const message=error instanceof Error?error.message:'Unknown Telegram delivery error';
+        await env.DB.prepare("UPDATE notifications SET status='failed',error=? WHERE id=? AND status='queued'").bind(message.slice(0,500),item.id).run();
+      }
+    }
   },
 };
