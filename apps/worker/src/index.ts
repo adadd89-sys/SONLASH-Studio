@@ -295,7 +295,7 @@ export default {
         serviceId?: string; startsAt?: string; phone?: string; comment?: string;
       } | null;
       if (!body?.serviceId || !body.startsAt) return json({ error: 'serviceId and startsAt are required' }, 400);
-      if (typeof body.phone !== 'undefined' && (typeof body.phone !== 'string' || body.phone.length > 40)) return json({ error: 'Invalid phone' }, 400);
+      if (typeof body.phone !== 'string' || body.phone.length > 40 || body.phone.trim().length === 0 || body.phone.replace(/\D/g, '').length < 7 || body.phone.replace(/\D/g, '').length > 15) return json({ error: 'A valid phone number is required to book an appointment' }, 400);
       if (typeof body.comment !== 'undefined' && (typeof body.comment !== 'string' || body.comment.length > 1000)) return json({ error: 'Invalid comment' }, 400);
       const start = new Date(body.startsAt);
       if (!Number.isFinite(start.getTime()) || !/[zZ]|[+-]\d\d:\d\d$/.test(body.startsAt)) {
@@ -349,7 +349,7 @@ export default {
           SELECT 1 FROM appointments
           WHERE status IN ('pending', 'confirmed') AND starts_at < ? AND ends_at > ?
         )
-      `).bind(id, user.id, service.id, startsAt, endsAt, service.price_minor, service.currency, service.duration_minutes, body.phone?.trim() || null, body.comment?.trim() || null, endsAt, startsAt).run();
+      `).bind(id, user.id, service.id, startsAt, endsAt, service.price_minor, service.currency, service.duration_minutes, body.phone.trim(), body.comment?.trim() || null, endsAt, startsAt).run();
       if (!inserted.meta.changes) return json({ error: 'This time is no longer available' }, 409);
       return json({ ok: true, appointment: { id, startsAt, endsAt, status: 'pending', serviceName: service.name, priceMinor: service.price_minor, currency: service.currency, durationMinutes: service.duration_minutes } }, 201);
     }
