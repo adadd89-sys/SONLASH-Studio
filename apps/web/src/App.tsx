@@ -104,7 +104,7 @@ function App() {
   const musicTimer = useRef<number | null>(null);
   const musicStep = useRef(0);
   useEffect(() => {
-    const tg=window.Telegram?.WebApp;
+    const tg=window.Telegram?.WebApp as any;
     if(!tg)return;
     tg.ready(); tg.expand();
     try{tg.setHeaderColor('#FDF6F5');tg.setBackgroundColor('#FDF6F5');}catch{}
