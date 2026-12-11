@@ -444,6 +444,37 @@ export default {
       return json({ok:true,startsAt,endsAt,status:appointment.status});
     }
 
+    if (url.pathname === '/telegram/setup') {
+      const page = (message = '') => new Response(`<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Подключение SONLASH Studio</title>
+<body style="font:16px system-ui;max-width:440px;margin:48px auto;padding:0 20px;color:#29232a">
+<h2>Подключение Telegram</h2>
+<p>Вставь значение <b>TELEGRAM_WEBHOOK_SECRET</b>, которое ты сохранил в Cloudflare. Токен бота вводить не нужно.</p>
+<form method="post">
+<input name="secret" type="password" autocomplete="off" required minlength="32" placeholder="Webhook secret" style="box-sizing:border-box;width:100%;padding:14px;border:1px solid #ccc;border-radius:10px">
+<button style="margin-top:12px;padding:13px 18px;border:0;border-radius:10px;background:#222;color:white">Подключить бота</button>
+</form>
+<p role="status">${message}</p>
+</body></html>`, {headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"}});
+      if (request.method === 'GET') return page();
+      if (request.method === 'POST') {
+        const form = await request.formData();
+        const supplied = String(form.get('secret') || '');
+        if (!supplied || supplied !== env.TELEGRAM_WEBHOOK_SECRET) return new Response('Неверный webhook secret', {status:401,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'}});
+        const webhookUrl = new URL('/telegram/webhook', env.WEBAPP_URL).toString();
+        const telegramResponse = await fetch('https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/setWebhook', {
+          method:'POST',
+          headers:{'content-type':'application/json'},
+          body:JSON.stringify({url:webhookUrl,secret_token:env.TELEGRAM_WEBHOOK_SECRET,allowed_updates:['message']})
+        });
+        const result = await telegramResponse.json() as {ok?:boolean;description?:string};
+        if (!telegramResponse.ok || !result.ok) return page('Не удалось подключить бота: ' + (result.description || 'ошибка Telegram API'));
+        return page('Готово! Бот подключён. Теперь открой @SONLASH_bot и нажми /start.');
+      }
+      return new Response('Method not allowed',{status:405,headers:{allow:'GET, POST'}});
+    }
+
     if (url.pathname === '/telegram/webhook' && request.method === 'POST') {
       const secret = request.headers.get('x-telegram-bot-api-secret-token');
       if (!secret || secret !== env.TELEGRAM_WEBHOOK_SECRET) return json({ error: 'Unauthorized' }, 401);
