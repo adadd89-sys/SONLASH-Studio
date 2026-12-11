@@ -274,7 +274,7 @@ function App() {
       </div>
       <footer className="footer"><span>© 2026 SONLASH STUDIO</span><span>MADE WITH CARE <i>✧</i></span></footer>
     </main>
-    <nav className="mobile-tabbar">{navClient.map(n=><button key={n.id} className={page===n.id?'active':''} onClick={()=>go(n.id)}><span>{n.icon}</span>{n.label}</button>)}</nav>
+    <nav className="mobile-tabbar">{nav.map(n=><button key={n.id} className={page===n.id?'active':''} onClick={()=>go(n.id)}><span>{n.icon}</span>{n.label}</button>)}</nav>
   </div>;
 }
 export default App;
