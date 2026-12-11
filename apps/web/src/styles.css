@@ -255,3 +255,10 @@ body{background:#f8f3ef;color:var(--ink)}
 .hero-copy .button-dark{background:#e8c1c0;color:#3b2c2d;box-shadow:none}
 .quick-actions button{border-radius:14px}
 @media(max-width:760px){.welcome-line h1{font-size:25px}.hero-banner{display:block}.hero-copy{padding:20px 19px 24px}.hero-copy h2{font-size:28px}.hero-copy .button-dark{background:#f1d0ce;color:#392a2b}}
+
+.service-filters{display:flex;gap:8px;flex-wrap:wrap;margin:-10px 0 18px}
+.service-filters span{padding:9px 16px;border:1px solid #e8d8d2;border-radius:22px;color:#806c66;font-size:10px;background:#fffaf7}
+.service-filters span.selected{background:#282122;color:#fff;border-color:#282122}
+.booking-services button{display:grid;grid-template-columns:48px 14px minmax(0,1fr) auto;align-items:center;gap:10px}
+.booking-service-photo{width:48px;height:48px;border-radius:10px;background-size:300% 400%}
+@media(max-width:760px){.service-filters{margin:-3px 0 14px}.service-filters span{padding:8px 13px;font-size:9px}.booking-services button{grid-template-columns:42px 12px minmax(0,1fr) auto;gap:8px}.booking-service-photo{width:42px;height:42px}}
