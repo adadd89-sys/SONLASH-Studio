@@ -29,7 +29,7 @@ const navMaster: { id: Page; label: string; icon: string }[] = [
   { id: 'settings', label: 'Ещё', icon: '•••' },
 ];
 type ApiService = { id: string; name: string; description: string | null; price_minor: number; currency: string; duration_minutes: number };
-type ApiAppointment = { id: string; starts_at: string; status: string; price_minor_snapshot: number; duration_minutes_snapshot: number; service_name: string; first_name?: string | null; phone_snapshot?: string | null; comment?: string | null };
+type ApiAppointment = { id: string; starts_at: string; status: string; price_minor_snapshot: number; duration_minutes_snapshot: number; service_name: string; first_name?: string | null; username?: string | null; phone_snapshot?: string | null; comment?: string | null };
 type AvailabilitySlot = { time: string; startsAt: string };
 type AvailabilityDay = { date: string; available: boolean; slots: AvailabilitySlot[] };
 type WorkingDay = { weekday:number; startTime:string; endTime:string; isWorking:boolean };
