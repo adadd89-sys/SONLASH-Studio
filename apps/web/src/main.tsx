@@ -3,17 +3,9 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './styles.css';
 
-const tg = window.Telegram?.WebApp as any;
+const tg = window.Telegram?.WebApp;
 tg?.ready();
 tg?.expand();
-
-const syncTelegramViewport = () => {
-  const height = tg?.viewportHeight || window.innerHeight;
-  document.documentElement.style.setProperty('--tg-viewport-height', height + 'px');
-};
-syncTelegramViewport();
-tg?.onEvent('viewportChanged', syncTelegramViewport);
-window.addEventListener('resize', syncTelegramViewport);
 
 class RootErrorBoundary extends React.Component<React.PropsWithChildren, { error: string | null }> {
   state = { error: null as string | null };
