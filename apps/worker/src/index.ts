@@ -513,6 +513,7 @@ ${details}
       let updateId: number | undefined;
       try {
         const bot = createBot(env);
+        await bot.init();
         type TelegramUpdate = Parameters<typeof bot.handleUpdate>[0];
         const update = await request.json() as TelegramUpdate;
         updateId = update.update_id;
