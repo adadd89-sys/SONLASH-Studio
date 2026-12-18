@@ -476,7 +476,7 @@ function App() {
   const serviceMatches = (s: ServiceCard) => {
     const name = s.name.toLowerCase();
     if (serviceQuery && !name.includes(serviceQuery.toLowerCase())) return false;
-    if (serviceFilter === 'Наращивание') return /наращ|2d|3d|объ|эффект/.test(name);
+    if (serviceFilter === 'Наращивание') return /классик|наращ|2d|3d|объ|эффект/.test(name);
     if (serviceFilter === 'Коррекция') return /коррекц/.test(name);
     if (serviceFilter === 'Ламинирование') return /ламин/.test(name);
     if (serviceFilter === 'Снятие') return /снят/.test(name);
@@ -494,23 +494,24 @@ function App() {
       <img className="splash-photo" src={IMG.splash} alt=""/>
       <div className="splash-silk"/>
       <div className="splash-brand">
-        <span className="splash-monogram">S</span>
+        <span className="splash-ornament" aria-hidden="true">✦</span>
         <Logo className="logo-large"/>
         <p>Красота в деталях <span className="heart">♡</span></p>
       </div>
-      <button className="btn btn-dark splash-start" onClick={()=>setShowSplash(false)}>Начать</button>
+      <button className="btn btn-dark splash-start" onClick={()=>setShowSplash(false)}>Начать <Icon name="arrow" size={19}/></button>
     </section>}
 
-    <main className="screen" key={page + role}>
+    <main className="screen" inert={showSplash} key={page + role}>
       {/* ---------------- CLIENT HOME ---------------- */}
       {page === 'home' && <>
         <header className="home-header"><Logo/><button className="icon-button" onClick={()=>go('notifications')} aria-label="Уведомления"><Icon name="bell" size={26}/></button></header>
-        <section className="greeting-card">
-          <h2>Привет, {firstName}! <span className="wave">👋</span></h2>
-          <p>Рады видеть тебя в нашей<br/>студии ♡</p>
-          <span className="greeting-deco" aria-hidden="true"><i>♡</i><i>♡</i><b>♡</b></span>
+        <section className="studio-hero">
+          <img src={IMG.studio} alt="Интерьер студии SONLASH"/>
+          <div className="studio-welcome">
+            <h2>Привет, {firstName}!</h2>
+            <p>Рады видеть тебя в студии</p>
+          </div>
         </section>
-        <div className="studio-photo"><img src={IMG.studio} alt="Интерьер студии SONLASH"/></div>
         <button className="btn btn-dark cta" onClick={()=>openBooking()}><Icon name="calendar" size={21}/>Записаться онлайн<Icon name="arrow" size={18}/></button>
         <nav className="quick-actions">
           {([['services','Услуги','scissors'],['portfolio','Портфолио','image'],['reviews','Отзывы','star'],['profile','Профиль','user']] as [Page,string,IconName][]).map(([id,label,icon])=><button key={id} onClick={()=>go(id)}><span><Icon name={icon} size={25}/></span>{label}</button>)}
@@ -519,7 +520,7 @@ function App() {
         <div className="home-services">
           {serviceCatalog.filter(x=>x.active!==false).slice(0,2).map((s,i)=><button className="home-service" key={s.id} onClick={()=>openBooking(s.id)}>
             <img src={IMG.lashesWide[i % 2]} alt=""/>
-            <span className="home-service-info"><b>{s.name}</b><small>от {money(s.price)}</small></span>
+            <span className="home-service-info"><b>{s.name}</b><small>{money(s.price)} <span>· {s.duration}</span></small></span>
           </button>)}
         </div>
       </>}
@@ -532,7 +533,7 @@ function App() {
         <div className="service-list">
           {serviceCatalog.filter(s=>s.active!==false && serviceMatches(s)).map(s=><button className="service-card" key={s.id} onClick={()=>openBooking(s.id)}>
             <img src={photoFor(s.id)} alt=""/>
-            <span className="service-card-info"><b>{s.name}</b><small>от {money(s.price)}</small></span>
+            <span className="service-card-info"><b>{s.name}</b>{s.detail && <span className="service-detail">{s.detail}</span>}<small>{money(s.price)} <span>· {s.duration}</span></small></span>
             <Icon name="chevron" size={20} className="chev"/>
           </button>)}
           {!serviceCatalog.some(s=>s.active!==false && serviceMatches(s)) && <div className="note">По этому фильтру пока нет услуг.</div>}
@@ -565,13 +566,13 @@ function App() {
         </section>}
         <div className="day-strip">{bookingWeek.map(date=>{const ok=!!availability[date]?.slots.length;return <button key={date} disabled={!ok||availabilityLoading} className={date===selectedDate?'day active':'day'} onClick={()=>{if(date.slice(0,7)!==calendarMonth.slice(0,7))setCalendarMonth(date.slice(0,7)+'-01');setSelectedDate(date);}}><small>{weekdayShort(date)}</small><b>{Number(date.slice(-2))}</b></button>;})}</div>
         <div className="week-nav"><button className="link" onClick={()=>{const d=shiftDate(mondayOf(selectedDate),-7);setCalendarMonth(d.slice(0,7)+'-01');setSelectedDate(d);}}>← Пред. неделя</button><button className="link" onClick={()=>{const d=shiftDate(mondayOf(selectedDate),7);setCalendarMonth(d.slice(0,7)+'-01');setSelectedDate(d);}}>След. неделя →</button></div>
-        <h2 className="block-title">Доступное время</h2>
+        <h2 className="block-title">Время на {dayMonth(selectedDate)}</h2>
         <div className="slots">{(availability[selectedDate]?.slots??[]).map(slot=><button type="button" key={slot.startsAt} className={selectedTime===slot.time?'slot active':'slot'} onClick={()=>setSelectedTime(slot.time)}>{slot.time}</button>)}</div>
         {availabilityLoading && <div className="note">Обновляем свободное время…</div>}
         {!availabilityLoading && !availability[selectedDate]?.slots.length && <div className="note">На {dayMonth(selectedDate)} свободного времени нет. Выбери другой день.</div>}
         <button className="booking-service" disabled={!!reschedulingId} onClick={()=>go('services')}>
           <img src={photoFor(currentService.id)} alt=""/>
-          <span><b>{currentService.name}</b><strong>{money(currentService.price)}</strong></span>
+          <span><b>{currentService.name}</b><strong>{money(currentService.price)} · {currentService.duration}</strong></span>
         </button>
         {!reschedulingId && (showContact
           ? <div className="contact card"><label>Телефон<input value={phone} onChange={e=>setPhone(e.target.value)} inputMode="tel" placeholder="+7 (___) ___-__-__"/></label><label>Комментарий<textarea value={comment} onChange={e=>setComment(e.target.value)} placeholder="Пожелания к процедуре"/></label></div>
