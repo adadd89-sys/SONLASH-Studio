@@ -187,6 +187,31 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/admin/overview' && request.method === 'GET') {
+      const user = await authenticate(request, env);
+      if (user?.role !== 'master') return json({error:'Forbidden'},403);
+      const zone = env.MASTER_TIMEZONE || 'Europe/Moscow';
+      const date = new Intl.DateTimeFormat('sv-SE', {timeZone:zone}).format(new Date());
+      const midnight = (day:string) => localDateTimeToUtc(day,'00:00',zone);
+      const first = date.slice(0,7) + '-01';
+      const next = addCalendarDays(first,32).slice(0,7) + '-01';
+      const [summary, schedule] = await env.DB.batch<Record<string, unknown>>([
+        env.DB.prepare(`SELECT
+          (SELECT COUNT(*) FROM reviews WHERE status='pending') AS moderation,
+          (SELECT COUNT(*) FROM appointments WHERE status='pending') AS pending,
+          (SELECT COALESCE(SUM(price_minor_snapshot),0) FROM appointments
+           WHERE status='completed' AND starts_at>=? AND starts_at<?) AS revenue`)
+          .bind(midnight(first),midnight(next)),
+        env.DB.prepare(`SELECT a.id, a.starts_at, a.status, a.duration_minutes_snapshot, a.price_minor_snapshot,
+          a.phone_snapshot, a.comment, u.first_name, s.name AS service_name
+          FROM appointments a JOIN users u ON u.id=a.user_id JOIN services s ON s.id=a.service_id
+          WHERE (a.starts_at>=? AND a.starts_at<? AND a.status IN ('confirmed','completed','pending'))
+          OR a.id IN (SELECT id FROM appointments WHERE status='pending' ORDER BY starts_at LIMIT 50)
+          ORDER BY a.starts_at`).bind(midnight(date),midnight(addCalendarDays(date,1)))
+      ]);
+      return json({date,...summary.results[0],items:schedule.results});
+    }
+
     if (url.pathname === '/api/admin/reviews' && request.method === 'GET') {
       const user=await authenticate(request,env);
       if(!user||user.role!=='master')return json({error:'Forbidden'},403);

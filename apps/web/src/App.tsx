@@ -136,13 +136,97 @@ function Sparkles() {
   return <svg className="sparkles" viewBox="0 0 240 160" aria-hidden="true"><g fill="#F0B3B9">{[[38,34,13],[198,52,14],[22,88,6],[212,104,7],[56,128,6],[190,140,8],[78,12,4],[170,18,4]].map(([x,y,s],i)=>star(x,y,s,i))}</g></svg>;
 }
 
-/* ---------- demo data for the browser preview (outside Telegram) ---------- */
-const DEMO_TODAY: ApiAppointment[] = [
-  { id:'demo-1', starts_at:'', status:'completed', price_minor_snapshot:300000, duration_minutes_snapshot:90, service_name:'Классическое наращивание', first_name:'Екатерина' },
-  { id:'demo-2', starts_at:'', status:'confirmed', price_minor_snapshot:350000, duration_minutes_snapshot:120, service_name:'2D эффект', first_name:'Мария' },
-  { id:'demo-3', starts_at:'', status:'pending', price_minor_snapshot:200000, duration_minutes_snapshot:60, service_name:'Коррекция', first_name:'Алина' },
+type AdminOverview = { date:string; pending:number; moderation:number; revenue:number; items:ApiAppointment[] };
+const shortcuts: [Page,IconName,string][] = [
+  ['calendar','calendar','Календарь'],['appointments','clock','Все записи'],['reviews','star','Отзывы'],
+  ['services','scissors','Услуги и цены'],['photos','image','Фото'],['settings','settings','Часы работы']
 ];
-const DEMO_TIMES = ['09:00','10:30','12:00'];
+
+function AdminPanel({initData, name, avatar, open, preview, act, busy, notice}:{
+  initData:string; name:string; avatar:string; open:(page:Page)=>void; preview:()=>void;
+  act:(id:string,action:'confirm'|'cancel'|'complete')=>Promise<void>; busy:string|null; notice:string;
+}) {
+  const [data,setData] = useState<AdminOverview>();
+  const [revision,setRevision] = useState(0);
+  const [loading,setLoading] = useState(true);
+  const [error,setError] = useState(false);
+  const [queue,setQueue] = useState(true);
+  const [expanded,setExpanded] = useState('');
+  const [cancel,setCancel] = useState('');
+  const reload = () => setRevision(n=>n+1);
+  useEffect(()=>{
+    const controller = new AbortController();
+    setLoading(true);
+    fetch('/api/admin/overview',{headers:{'x-telegram-init-data':initData},signal:controller.signal})
+      .then(async r=>{
+        if(!r.ok) throw new Error();
+        const result = await r.json() as AdminOverview;
+        if(!controller.signal.aborted) {setData(result);setError(false);}
+      })
+      .catch(()=>{if(!controller.signal.aborted)setError(true);})
+      .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+    return ()=>controller.abort();
+  },[initData,revision]);
+  useEffect(()=>{
+    const refresh = ()=>{if(!document.hidden)reload();};
+    document.addEventListener('visibilitychange',refresh);
+    return ()=>document.removeEventListener('visibilitychange',refresh);
+  },[]);
+  const today = data?.items.filter(a=>moscowDateKeyFromApi(a.starts_at)===data.date) ?? [];
+  const visible = queue ? data?.items.filter(a=>a.status==='pending') ?? [] : today;
+  async function change(id:string, action:'confirm'|'complete'|'cancel') {
+    await act(id,action);
+    setExpanded('');setCancel('');reload();
+  }
+  return <section className="admin">
+    <header className="master-head">
+      <div className="avatar">{avatar?<img src={avatar} alt=""/>:name.slice(0,1)}</div>
+      <div className="master-name"><small>SONLASH STUDIO</small><h1>Админ-панель</h1></div>
+      <button className="icon-button" disabled={loading||!!busy} onClick={reload} aria-label="Обновить сводку"><Icon name="refresh" size={19}/></button>
+    </header>
+    {error && <button className="note wide" role="alert" onClick={reload}>Не удалось обновить сводку. Повторить</button>}
+    <div className="admin-summary" aria-busy={loading}>
+      <div><small>Выручка за месяц</small><strong>{data?money(data.revenue/100):'…'}</strong></div>
+      <button onClick={()=>setQueue(false)}><small>{data?dayMonth(data.date):'Сегодня'}</small><b>{data?today.length:'…'} {plural(today.length,'визит','визита','визитов')}</b></button>
+    </div>
+    <div className="admin-links">{shortcuts.map(([id,icon,label])=>
+      <button key={id} onClick={()=>open(id)}><Icon name={icon} size={23}/>{label}
+        {id==='reviews' && !!data?.moderation && <b aria-label={'На модерации: '+data.moderation}>{data.moderation}</b>}
+      </button>)}</div>
+    <div className="admin-tabs">
+      <button aria-pressed={queue} onClick={()=>setQueue(true)}>Заявки {data?.pending ?? '…'}</button>
+      <button aria-pressed={!queue} onClick={()=>setQueue(false)}>Сегодня {data?today.length:'…'}</button>
+    </div>
+    {notice && <p className="note" role="status">{notice}</p>}
+    {data && !error && !visible.length && <div className="admin-empty"><Icon name="calendar" size={28}/>{queue?'Нет заявок на подтверждение':'На сегодня записей нет'}</div>}
+    {queue && data && data.pending>visible.length && <p className="page-note">Показаны ближайшие {visible.length} заявок. Список обновится после обработки.</p>}
+    {visible.map(a=><article className="admin-entry" key={a.id}>
+      <button className="admin-row" aria-expanded={expanded===a.id} onClick={()=>{setExpanded(expanded===a.id?'':a.id);setCancel('');}}>
+        <span><b>{moscowTime(a.starts_at)}</b><small>{dayMonth(moscowDateKeyFromApi(a.starts_at))}</small></span>
+        <span><b>{a.first_name||'Клиент'}</b><small>{a.service_name}</small>{!queue && <small>{statusLabel(a.status)}</small>}</span>
+        <Icon name="chevronDown" size={18}/>
+      </button>
+      {expanded===a.id && <div className="admin-detail">
+        <b>{money(a.price_minor_snapshot/100)} · {a.duration_minutes_snapshot} мин</b>
+        {a.phone_snapshot && <span>{a.phone_snapshot}</span>}
+        {a.comment && <span>{a.comment}</span>}
+        {a.status!=='completed' && (cancel===a.id ? <>
+          <strong>Отменить эту запись?</strong>
+          <button className="btn btn-rose" disabled={!!busy} onClick={()=>change(a.id,'cancel')}>Да, отменить</button>
+          <button className="link" onClick={()=>setCancel('')}>Оставить запись</button>
+        </> : <>
+          <button className="btn btn-dark" disabled={!!busy||loading||error} onClick={()=>change(a.id,a.status==='pending'?'confirm':'complete')}>
+            {busy===a.id?'Сохраняем…':a.status==='pending'?'Подтвердить':'Завершить визит'}
+          </button>
+          <button className="link danger" disabled={!!busy||loading||error} onClick={()=>setCancel(a.id)}>Отменить запись</button>
+        </>)}
+      </div>}
+    </article>)}
+    <button className="link preview-client" onClick={preview}><Icon name="user" size={18}/>Клиентская страница</button>
+  </section>;
+}
+
+/* Demo data outside Telegram */
 const DEMO_SERIES: Record<StatsPeriod, number[]> = {
   'Неделя': [6200, 9800, 15500, 16900, 15800, 28400, 31900],
   'Месяц': [61000, 78500, 92300, 124500],
@@ -164,6 +248,7 @@ function App() {
   const [calendarAppointments, setCalendarAppointments] = useState<ApiAppointment[]>([]);
   const [apiReady, setApiReady] = useState(false);
   const [apiMessage, setApiMessage] = useState('');
+  const [bookingConfirmed,setBookingConfirmed] = useState(false);
   const [savingBooking, setSavingBooking] = useState(false);
   const [reschedulingId, setReschedulingId] = useState<string | null>(null);
   const [appointmentBusy, setAppointmentBusy] = useState<string | null>(null);
@@ -172,7 +257,7 @@ function App() {
   const [savingHours, setSavingHours] = useState(false);
   const [phone, setPhone] = useState('');
   const [comment, setComment] = useState('');
-  const [showContact, setShowContact] = useState(false);
+  const phoneField = useRef<HTMLInputElement>(null);
   const [role, setRole] = useState<Role>('client');
   const [isMasterAccount, setIsMasterAccount] = useState(false);
   const [selectedService, setSelectedService] = useState('classic');
@@ -221,9 +306,6 @@ function App() {
   const clientRows = useMemo(() => { const map = new Map<string,{name:string;phone:string;last:string;count:number}>(); for(const item of appointments){const key=item.phone_snapshot||item.first_name||item.id;const old=map.get(key);const date=item.starts_at;if(old){old.count++;if(date>old.last)old.last=date;}else map.set(key,{name:item.first_name||'Клиент',phone:item.phone_snapshot||'—',last:date,count:1});}return Array.from(map.values()).sort((a,b)=>b.last.localeCompare(a.last));},[appointments]);
   const todayKey=moscowDateKey();
   const monthKey=todayKey.slice(0,7);
-  const todayList = appointments.filter(item=>moscowDateKeyFromApi(item.starts_at)===todayKey && ['pending','confirmed','completed'].includes(item.status)).sort((a,b)=>a.starts_at.localeCompare(b.starts_at));
-  const todayAppointments=todayList.filter(item=>item.status!=='completed').length + todayList.filter(item=>item.status==='completed').length;
-  const monthRevenue=appointments.filter(item=>item.status==='completed' && moscowDateKeyFromApi(item.starts_at).startsWith(monthKey)).reduce((sum,item)=>sum+item.price_minor_snapshot,0)/100;
   const avgRating = reviews.length ? reviews.reduce((sum,r)=>sum+r.rating,0)/reviews.length : 0;
 
   /* statistics series */
@@ -305,12 +387,14 @@ function App() {
     const loadReviews=async()=>{
       try{
         const response=await fetch(role==='master'?'/api/admin/reviews':'/api/reviews',{headers:{'x-telegram-init-data':initData}});
-        if(response.ok){const data=await response.json() as {reviews?:ApiReview[]};if(active)setReviews(data.reviews??[]);}
+        if(!response.ok)throw new Error();
+        const data=await response.json() as {reviews?:ApiReview[]};
+        if(active)setReviews(data.reviews??[]);
       }catch{if(active)setReviewMessage('Не удалось загрузить отзывы.');}
     };
     void loadReviews();
     return ()=>{active=false;};
-  },[role,initData]);
+  },[role,initData,page==='reviews']);
 
   useEffect(() => {
     if(role!=='master'||!initData)return;
@@ -365,7 +449,7 @@ function App() {
   const rootPage: Page = role === 'master' ? 'dashboard' : 'home';
   const tabs: { id: Page; label: string; icon: IconName }[] = role === 'client'
     ? [{id:'home',label:'Главная',icon:'home'},{id:'booking',label:'Запись',icon:'calendar'},{id:'statistics',label:'Статистика',icon:'chart'},{id:'profile',label:'Профиль',icon:'user'}]
-    : [{id:'dashboard',label:'Расписание',icon:'calendar'},{id:'clients',label:'Клиенты',icon:'users'},{id:'statistics',label:'Статистика',icon:'chart'},{id:'settings',label:'Настройки',icon:'settings'}];
+    : [{id:'dashboard',label:'Панель',icon:'crown'},{id:'clients',label:'Клиенты',icon:'users'},{id:'statistics',label:'Статистика',icon:'chart'},{id:'settings',label:'Настройки',icon:'settings'}];
   const go = (next: Page, reset = false) => {
     if (reset) history.current = [];
     else if (next !== page) history.current.push(page);
@@ -457,12 +541,18 @@ function App() {
       setAppointments(items=>[{id:'preview-'+Date.now(),starts_at:selectedSlot.startsAt,status:'pending',price_minor_snapshot:currentService.price*100,duration_minutes_snapshot:parseInt(currentService.duration,10)||90,service_name:currentService.name,first_name:firstName,phone_snapshot:phone,comment},...items]);
       go('confirmation'); return;
     }
+    if (!reschedulingId && !/^\d{7,15}$/.test(phone.replace(/\D/g,''))) {
+      setApiMessage('Укажи номер телефона для связи с мастером, от 7 до 15 цифр.');
+      phoneField.current?.focus();
+      return;
+    }
     setSavingBooking(true); setApiMessage('');
     try {
       const startsAt = selectedSlot.startsAt;
       const response = await fetch(reschedulingId ? '/api/appointments/' + reschedulingId + '/reschedule' : '/api/appointments', { method:'POST', headers:{'content-type':'application/json','x-telegram-init-data':initData}, body:JSON.stringify(reschedulingId ? {startsAt} : {serviceId:currentService.id,startsAt,phone,comment}) });
-      const result = await response.json() as { error?:string };
+      const result = await response.json() as { error?:string; status?:string };
       if (!response.ok) throw new Error(result.error ?? 'Не удалось создать запись.');
+      setBookingConfirmed(result.status==='confirmed');
       setReschedulingId(null);
       go('confirmation');
       await refreshAppointments();
@@ -483,12 +573,13 @@ function App() {
 
   const showTabbar = !showSplash && !['booking','confirmation'].includes(page) && !(page === 'services' && role === 'client');
   const activeTab = tabs.some(t => t.id === page) ? page : null;
-  const scheduleRows = demo && !todayList.length ? DEMO_TODAY : todayList;
+
 
   return <div className={`app ${role}-mode page-${page} ${showTabbar ? 'with-tabbar' : ''}`}>
     {showSplash && <section className="splash">
       <img className="splash-photo" src={gallery.src('splash') || '/design/monogram.svg'} alt=""/>
       <div className="splash-silk"/>
+      <div className="splash-glints" aria-hidden="true"><Sparkles/></div>
       <div className="splash-brand">
         <span className="splash-ornament" aria-hidden="true">✦</span>
         <Logo className="logo-large"/>
@@ -570,9 +661,10 @@ function App() {
           <img src={photoFor(currentService.id)} alt=""/>
           <span><b>{currentService.name}</b><strong>{money(currentService.price)} · {currentService.duration}</strong></span>
         </button>
-        {!reschedulingId && (showContact
-          ? <div className="contact card"><label>Телефон<input value={phone} onChange={e=>setPhone(e.target.value)} inputMode="tel" placeholder="+7 (___) ___-__-__"/></label><label>Комментарий<textarea value={comment} onChange={e=>setComment(e.target.value)} placeholder="Пожелания к процедуре"/></label></div>
-          : <button className="link add-contact" onClick={()=>setShowContact(true)}>+ Телефон или комментарий для мастера</button>)}
+        {!reschedulingId && <div className="contact card">
+          <label>Телефон для связи<input ref={phoneField} required={!demo} type="tel" autoComplete="tel" maxLength={40} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+7 (___) ___-__-__"/></label>
+          <label>Комментарий для мастера<textarea rows={2} value={comment} onChange={e=>setComment(e.target.value)} placeholder="Необязательно"/></label>
+        </div>}
         {apiMessage && <div className="note">{apiMessage}</div>}
         <button className="btn btn-rose wide" disabled={savingBooking || !selectedSlot || availabilityLoading} onClick={()=>void confirmBooking()}>{savingBooking ? 'Сохраняем…' : reschedulingId ? 'Сохранить новое время' : 'Подтвердить запись'}</button>
       </>}
@@ -580,34 +672,18 @@ function App() {
       {/* ---------------- CONFIRMATION ---------------- */}
       {page === 'confirmation' && <section className="confirmation">
         <div className="confirm-badge"><Sparkles/><span><Icon name="check" size={58}/></span></div>
-        <h1>Запись подтверждена!</h1>
-        <p>Мы ждем вас<br/>{dayMonth(selectedDate)} в {selectedTime} ♡</p>
+        <h1>{demo?'Пример записи':bookingConfirmed?'Запись перенесена':'Заявка отправлена'}</h1>
+        <p>{dayMonth(selectedDate)} в {selectedTime}<br/>{demo?'Для записи открой студию в Telegram':bookingConfirmed?'До встречи в студии ♡':'Ожидает подтверждения мастера'}</p>
         <button className="btn btn-dark wide" onClick={()=>go('appointments', true)}>Мои записи</button>
         <button className="btn btn-outline wide" onClick={()=>go(rootPage, true)}>На главную</button>
         <img className="confirm-flowers" src={IMG.flowers} alt=""/>
       </section>}
 
       {/* ---------------- MASTER DASHBOARD ---------------- */}
-      {page === 'dashboard' && <>
-        <header className="master-head">
-          <div className="avatar">{avatarUrl ? <img src={avatarUrl} alt=""/> : firstName.slice(0,1)}</div>
-          <div className="master-name"><b>{firstName}</b><button onClick={switchMode}>Мастер <Icon name="chevronDown" size={15}/></button></div>
-          <button className="icon-button" onClick={switchMode} aria-label="Клиентский режим"><Icon name="logout" size={25}/></button>
-        </header>
-        <div className="metrics">
-          <button className="metric" onClick={()=>go('calendar')}><Icon name="calendar" size={26}/><small>Сегодня</small><b>{demo&&!todayAppointments?5:todayAppointments} {plural(demo&&!todayAppointments?5:todayAppointments,'запись','записи','записей')}</b></button>
-          <button className="metric" onClick={()=>go('clients',true)}><Icon name="users" size={26}/><small>Клиентов</small><b>{demo&&!clientRows.length?12:clientRows.length}</b></button>
-          <button className="metric" onClick={()=>go('statistics',true)}><Icon name="wallet" size={26}/><small>Выручка</small><b>{money(demo&&!monthRevenue?24000:monthRevenue)}</b></button>
-        </div>
-        <div className="section-head"><h2>Расписание на сегодня</h2><button className="link" onClick={()=>go('calendar')}>Все <Icon name="arrow" size={16}/></button></div>
-        <section className="schedule card">
-          {scheduleRows.length ? scheduleRows.map((a,i)=><button className="schedule-row" key={a.id} onClick={()=>go('appointments')}>
-            <span className="time-chip">{a.starts_at ? moscowTime(a.starts_at) : DEMO_TIMES[i]}</span>
-            <span className="schedule-who"><b>{a.first_name||'Клиент'}</b><small>{a.service_name}</small></span>
-            <span className={'pill pill-' + a.status}>{a.status === 'confirmed' ? 'В работе' : statusLabel(a.status)}</span>
-          </button>) : <div className="empty">На сегодня записей нет</div>}
-        </section>
-      </>}
+      {page === 'dashboard' && role==='master' && isMasterAccount &&
+        <AdminPanel initData={initData} name={firstName} avatar={avatarUrl} preview={switchMode}
+          act={appointmentAction} busy={appointmentBusy} notice={apiMessage}
+          open={id=>{setApiMessage('');if(id==='calendar')setCalendarFocus(moscowDateKey());go(id);}}/>}
 
       {/* ---------------- STATISTICS ---------------- */}
       {page === 'statistics' && <>
