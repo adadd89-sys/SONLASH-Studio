@@ -1,3 +1,4 @@
+import { readPhotos, writePhoto } from './photos';
 import type { Env } from './env';
 import { createBot } from './telegram';
 import { validateTelegramInitData } from './telegram-auth';
@@ -66,6 +67,15 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/api/health' && request.method === 'GET') {
       return json({ ok: true, service: 'SONLASH Studio API', environment: env.APP_ENV });
+    }
+
+    if (request.method === 'GET' && (url.pathname === '/api/photos' || url.pathname.startsWith('/api/photos/'))) {
+      return readPhotos(url, env.DB);
+    }
+    if (url.pathname === '/api/admin/photos' && ['PUT', 'DELETE'].includes(request.method)) {
+      const user = await authenticate(request, env);
+      if (user?.role !== 'master') return json({error:'Открой приложение в Telegram под аккаунтом мастера.'},403);
+      return writePhoto(request, env.DB);
     }
 
     if (url.pathname === '/api/services' && request.method === 'GET') {

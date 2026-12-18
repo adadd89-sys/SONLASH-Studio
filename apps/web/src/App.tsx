@@ -1,6 +1,7 @@
+import { usePhotos, PhotoManager, Portfolio } from './Photos';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-type Page = 'home' | 'services' | 'booking' | 'confirmation' | 'statistics' | 'appointments' | 'portfolio' | 'reviews' | 'profile' | 'dashboard' | 'calendar' | 'clients' | 'settings' | 'notifications';
+type Page = 'home' | 'services' | 'booking' | 'confirmation' | 'statistics' | 'appointments' | 'portfolio' | 'photos' | 'reviews' | 'profile' | 'dashboard' | 'calendar' | 'clients' | 'settings' | 'notifications';
 type Role = 'client' | 'master';
 
 type ServiceCard = { id: string; name: string; detail: string; duration: string; price: number; tag: string; active?: boolean };
@@ -20,15 +21,9 @@ type StatsPeriod = 'Неделя'|'Месяц'|'Год';
 
 /* ---------- photos (cut from the approved design mockup) ---------- */
 const IMG = {
-  splash: '/design/splash-eye.jpg',
-  studio: '/design/studio.jpg',
   gift: '/design/gift.jpg',
   flowers: '/design/flowers.jpg',
   flowersCorner: '/design/flowers-right.jpg',
-  master: '/design/master.jpg',
-  avatar: '/design/avatar.jpg',
-  lashes: ['/design/lash-1.jpg','/design/lash-2.jpg','/design/lash-3.jpg','/design/lash-4.jpg'],
-  lashesWide: ['/design/lash-home-1.jpg','/design/lash-home-2.jpg'],
 };
 
 /* ---------- dates ---------- */
@@ -158,6 +153,7 @@ const DEMO_TOTAL: Record<StatsPeriod, number> = { 'Неделя': 124500, 'Ме�
 function App() {
   const [page, setPage] = useState<Page>('home');
   const history = useRef<Page[]>([]);
+  const gallery = usePhotos();
   const [serviceCatalog, setServiceCatalog] = useState(services);
   const [appointments, setAppointments] = useState<ApiAppointment[]>([]);
   const [reviews, setReviews] = useState<ApiReview[]>([]);
@@ -215,8 +211,8 @@ function App() {
   const currentService = serviceCatalog.find(s => s.id === selectedService) ?? serviceCatalog[0];
   const initData = window.Telegram?.WebApp.initData ?? '';
   const demo = !initData;
-  const firstName = user?.first_name || 'Анастасия';
-  const avatarUrl = user?.photo_url || (demo ? (role === 'master' ? IMG.master : IMG.avatar) : '');
+  const firstName = user?.first_name || 'Гость';
+  const avatarUrl = user?.photo_url || '';
   const calendarDates = useMemo(() => Array.from({length:42}, (_,i) => shiftDate(mondayGridStart(calendarMonth), i)), [calendarMonth]);
   const selectedSlot = availability[selectedDate]?.slots.find(slot => slot.time === selectedTime);
   const weekStart = mondayOf(calendarFocus);
@@ -482,7 +478,7 @@ function App() {
     if (serviceFilter === 'Снятие') return /снят/.test(name);
     return true;
   };
-  const photoFor = (id: string) => { const index = Math.max(0, serviceCatalog.findIndex(s => s.id === id)); return IMG.lashes[index % IMG.lashes.length]; };
+  const photoFor = (id: string) => gallery.src('service:'+id) || '/design/monogram.svg';
   const pickMonth = (delta: number) => setCalendarMonth(current=>{const d=new Date(current+'T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+delta);return d.toISOString().slice(0,7)+'-01';});
 
   const showTabbar = !showSplash && !['booking','confirmation'].includes(page) && !(page === 'services' && role === 'client');
@@ -491,7 +487,7 @@ function App() {
 
   return <div className={`app ${role}-mode page-${page} ${showTabbar ? 'with-tabbar' : ''}`}>
     {showSplash && <section className="splash">
-      <img className="splash-photo" src={IMG.splash} alt=""/>
+      <img className="splash-photo" src={gallery.src('splash') || '/design/monogram.svg'} alt=""/>
       <div className="splash-silk"/>
       <div className="splash-brand">
         <span className="splash-ornament" aria-hidden="true">✦</span>
@@ -506,10 +502,10 @@ function App() {
       {page === 'home' && <>
         <header className="home-header"><Logo/><button className="icon-button" onClick={()=>go('notifications')} aria-label="Уведомления"><Icon name="bell" size={26}/></button></header>
         <section className="studio-hero">
-          <img src={IMG.studio} alt="Интерьер студии SONLASH"/>
+          {gallery.src('studio') ? <img src={gallery.src('studio')} alt="Студия SONLASH"/> : <span aria-hidden="true" className="hero-script">Sonlash</span>}
           <div className="studio-welcome">
-            <h2>Привет, {firstName}!</h2>
-            <p>Рады видеть тебя в студии</p>
+            <h2>{user?.first_name ? `Привет, ${firstName}!` : "Добро пожаловать!"}</h2>
+            <p>Студия наращивания ресниц</p>
           </div>
         </section>
         <button className="btn btn-dark cta" onClick={()=>openBooking()}><Icon name="calendar" size={21}/>Записаться онлайн<Icon name="arrow" size={18}/></button>
@@ -518,8 +514,8 @@ function App() {
         </nav>
         <div className="section-head"><h2>Наши услуги</h2><button className="link" onClick={()=>go('services')}>Все <Icon name="arrow" size={16}/></button></div>
         <div className="home-services">
-          {serviceCatalog.filter(x=>x.active!==false).slice(0,2).map((s,i)=><button className="home-service" key={s.id} onClick={()=>openBooking(s.id)}>
-            <img src={IMG.lashesWide[i % 2]} alt=""/>
+          {serviceCatalog.filter(x=>x.active!==false).slice(0,2).map(s=><button className="home-service" key={s.id} onClick={()=>openBooking(s.id)}>
+            <img src={photoFor(s.id)} alt=""/>
             <span className="home-service-info"><b>{s.name}</b><small>{money(s.price)} <span>· {s.duration}</span></small></span>
           </button>)}
         </div>
@@ -672,7 +668,7 @@ function App() {
       {/* ---------------- PORTFOLIO ---------------- */}
       {page === 'portfolio' && <>
         <TopBar title="Портфолио" onBack={back}/>
-        <div className="portfolio">{['Натуральная классика','Мягкий 2D','Выразительный 3D','Лёгкий акцент','Мокрый эффект','Идеальный изгиб'].map((t,i)=><figure key={t}><img src={[...IMG.lashes,...IMG.lashesWide][i]} alt=""/><figcaption>{t}</figcaption></figure>)}</div>
+        <Portfolio gallery={gallery}/>
       </>}
 
       {/* ---------------- REVIEWS ---------------- */}
@@ -722,9 +718,15 @@ function App() {
       </>}
 
       {/* ---------------- MASTER: SETTINGS ---------------- */}
+      {page === 'photos' && role === 'master' && isMasterAccount && <>
+        <TopBar title="Фотографии" onBack={back}/>
+        <PhotoManager gallery={gallery} services={serviceCatalog} initData={initData}/>
+      </>}
+
       {page === 'settings' && <>
         <TopBar title="Настройки" onBack={back}/>
         <div className="menu card">
+          {isMasterAccount && <button onClick={()=>go('photos')}><Icon name="image"/><span>Фотографии</span><Icon name="chevron" size={18} className="chev"/></button>}
           <button onClick={()=>go('services')}><Icon name="scissors"/><span>Услуги и цены</span><Icon name="chevron" size={18} className="chev"/></button>
           <button onClick={()=>go('reviews')}><Icon name="star"/><span>Отзывы</span><Icon name="chevron" size={18} className="chev"/></button>
           <button onClick={()=>go('appointments')}><Icon name="calendar"/><span>Все записи</span><Icon name="chevron" size={18} className="chev"/></button>

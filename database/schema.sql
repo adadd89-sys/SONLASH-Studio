@@ -28,3 +28,8 @@ INSERT OR IGNORE INTO working_hours (weekday, start_time, end_time, is_working) 
   (4, '10:00', '19:00', 1),
   (5, '10:00', '19:00', 1),
   (6, '10:00', '19:00', 1);
+
+CREATE TABLE IF NOT EXISTS studio_photos (
+  slot TEXT PRIMARY KEY, version TEXT UNIQUE NOT NULL, caption TEXT NOT NULL,
+  jpeg BLOB NOT NULL CHECK(length(jpeg) BETWEEN 1 AND 524288)
+);
